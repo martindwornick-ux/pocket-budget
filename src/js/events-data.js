@@ -70,6 +70,7 @@ $("#main").addEventListener("click",e=>{
   const pv=e.target.closest("[data-plan],[data-iplan]");if(pv){if(pv.dataset.iplan&&COMBINED&&pv.closest(".eqcard")){plannedSheet();return}pv.dataset.plan?padOpen("item",pv.dataset.plan):padOpen("income",pv.dataset.iplan);return}
   if(COMBINED&&e.target.closest(".eqcard #addIncome")){plannedSheet();return}
   if(e.target.closest("[data-plannext]")){planNextSheet();return}
+  if(e.target.closest("[data-closemonth]")){monthCloseSheet();return}
   if(e.target.closest("[data-mlmiss]")){mlMissing();return}
   const t=e.target.closest("[data-income],#addIncome,[data-item],[data-gmenu],[data-additem],[data-tx],[data-tab-go],#addGroup,#addAside,#addFund,#exportCsv,#syncAll");if(!t)return;
   if(t.dataset.income)incomeSheet(t.dataset.income);

@@ -238,6 +238,11 @@ seed = {"users/test-user/budgets/" + YM: cache["budgets"][YM]}
 for t in tx:
     seed["users/test-user/tx/" + t["id"]] = {k: v for k, v in t.items() if k != "id"}
 HAS_REP = "repeatsSheet" in html
+HAS_CLOSE = "monthCloseSheet" in html
+if HAS_CLOSE:
+    # October, for closing it from November: $2,000 planned, $1,650 spent, so $350 left to carry
+    seed["users/test-user/budgets/2026-10"] = {"groups": groups, "income": [{"id": "inc1", "name": "Paycheck", "planned": 2000}]}
+    seed["users/test-user/tx/oct1"] = {"date": "2026-10-05", "amount": 1650.0, "type": "expense", "merchant": "October rent", "itemId": "i-rent", "itemName": "Rent", "groupName": "Housing", "createdAt": "2026-10-05T10:00:00Z"}
 HAS_ROLL = "rollPays" in html
 if HAS_ROLL:
     # December made by "Plan next month" before the fix: it still holds November's paydays (Nov 6 and Nov 20)
@@ -445,6 +450,34 @@ with sync_playwright() as p:
         ok(pg.inner_text("#repAdd") == "Add 2 bills to November", "in November the gym (15th) and the water bill (~20th) are still ahead: " + pg.inner_text("#repAdd"))
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(400)
+
+    if HAS_CLOSE:
+        # Close October from November's Planned sheet. Card limit $10,000 with $9,400 available = $600 still owed.
+        # November so far is already in the balances: spending added back, the $1,900 paycheck taken out.
+        pg.click("nav.tabs [data-tab=budget]")
+        pg.wait_for_timeout(500)
+        pg.click(".eqcard [data-iplan]")
+        pg.wait_for_timeout(900)
+        pg.click("#pl-close")
+        pg.wait_for_timeout(1500)
+        nov_spent = groc_spent + fun_spent + 1200 + (4.5 if HAS_SNAP else 0)  # + the transaction restored from the backup file
+        oct_left = round(2000 - sum(v["amount"] for k, v in seed.items() if "/tx/" in k and v["date"].startswith("2026-10")), 2)  # Repeats' sample charges are in October too
+        bank = round(oct_left + 600 - nov_spent + 1900, 2)
+        pg.fill("#cm-lim", "10000")
+        pg.fill("#cm-av", "9400")
+        pg.fill("#cm-bank", "%.2f" % (bank - 50))
+        pg.wait_for_timeout(200)
+        ct = pg.inner_text("#sheetRoot")
+        ok(pg.inner_text("#cm-free") == money(oct_left - 50) and "$50.00 short" in ct, "Close October: $50 less in the accounts shows %s free and says $50.00 short (%s)" % (money(oct_left - 50), pg.inner_text("#cm-free")))
+        pg.fill("#cm-bank", "%.2f" % bank)
+        pg.wait_for_timeout(200)
+        ct = pg.inner_text("#sheetRoot")
+        ok(pg.inner_text("#cm-free") == money(oct_left) and "Matches Pocket Budget" in ct and "$600.00" in ct, "Close October: card owes $600, accounts match Pocket Budget's %s left" % money(oct_left))
+        shot("close-month")
+        pg.click("#cm-use")
+        pg.wait_for_timeout(900)
+        inc = pg.evaluate("__fs.store()['users/test-user/budgets/2026-11'].income[0]")
+        ok(abs(inc["planned"] - (2000 + oct_left)) < .005 and abs(inc["parts"]["carry"] - oct_left) < .005 and inc["parts"]["closed"]["ym"] == "2026-10" and abs(inc["parts"]["adj"] - 2000) < .005, "Use saves %s as November's carryover and Planned grows by it (%s)" % (money(oct_left), inc.get("planned")))
 
     ok(not errs, "no errors with the sign-in layer" + (": " + " | ".join(errs)[:400] if errs else ""))
     br.close()

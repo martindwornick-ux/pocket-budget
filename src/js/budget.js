@@ -382,7 +382,7 @@ function greetHTML(itot,t0){if(S.ym!==ymOf(today())||!itot)return"";const hr=new
   return '<p class="greet">'+hi+(nm?", "+esc(nm):"")+' · <span class="num">'+tail+'</span></p>'}
 function renderBudget(groups,sm){
   if(!S.budgetsLoaded&&S.dbState!=="none")return '<div class="empty">Loading…</div>';
-  let h=historyCardHTML()+planBannerHTML();
+  let h=historyCardHTML()+closeBannerHTML()+planBannerHTML();
   const inc=incomeFor(S.ym), itot=incomeTotal(inc), t0=totals(groups,sm), rm=receivedMap();
   h+=greetHTML(itot,t0);
   const v=COMBINED?"remaining":S.view;
