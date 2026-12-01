@@ -585,7 +585,7 @@ function plannedSheet(){
     vb("carry","Carryover",'from '+MONTHS[+prev.slice(5)-1]+'<button class="plsug" id="pl-sug" hidden></button>')+
     (V.fwd?'<div class="plf plfw"><label>Set aside in '+MONTHS[+prev.slice(5)-1]+'<small>for '+esc(nmList(ahIn))+'</small></label><span class="plv num plro">'+money(V.fwd)+'</span></div>':'')+
     (showFwm?vb("fwm","Already in bank",'<span>for '+MONTHS[m-1].slice(0,3)+' bills, from adjustment</span><button type="button" class="plsug" id="pl-fwmv" hidden>Move from adjustment</button>'):'')+
-    (V.cin?'<div class="plf plfw"><label>Credit card from '+MONTHS[+prev.slice(5)-1]+'<small>left on the card after your payment</small></label><span class="plv num plro">'+money(V.cin)+'</span></div>':'')+
+    /* last month's card carryover (V.cin) isn't listed: it's in the total, and the Credit card line on Budget shows it */
     V.pays.map(payRow).join("")+
     '<div class="plgl">Held back</div><div class="plrefill" id="pl-refill" hidden></div>'+
     vb("cush","Cushion",'<span id="pl-cusn">set aside · not budgeted</span><button type="button" class="plsug" id="pl-use" hidden>Use cushion</button>',"plcush")+

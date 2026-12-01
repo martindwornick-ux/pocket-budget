@@ -30,7 +30,7 @@ body:not(.padopen){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 #updpill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);translate:-50% -140%;z-index:60;padding:10px 16px;border-radius:22px;background:#202124;color:#fff;font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:translate .35s cubic-bezier(.2,.9,.3,1);white-space:nowrap}
 #updpill.on{translate:-50% 0}#updpill b{color:#8ab4f8;margin-left:6px}
 </style>
-<script>window.PB_BUILD="Dec 1, 5:15 PM"</script>
+<script>window.PB_BUILD="Dec 1, 5:20 PM"</script>
 <script src="config.js"></script>
 <script src="platform.js"></script>
 </head><body>
@@ -4405,7 +4405,7 @@ function plannedSheet(){
     vb("carry","Carryover",'from '+MONTHS[+prev.slice(5)-1]+'<button class="plsug" id="pl-sug" hidden></button>')+
     (V.fwd?'<div class="plf plfw"><label>Set aside in '+MONTHS[+prev.slice(5)-1]+'<small>for '+esc(nmList(ahIn))+'</small></label><span class="plv num plro">'+money(V.fwd)+'</span></div>':'')+
     (showFwm?vb("fwm","Already in bank",'<span>for '+MONTHS[m-1].slice(0,3)+' bills, from adjustment</span><button type="button" class="plsug" id="pl-fwmv" hidden>Move from adjustment</button>'):'')+
-    (V.cin?'<div class="plf plfw"><label>Credit card from '+MONTHS[+prev.slice(5)-1]+'<small>left on the card after your payment</small></label><span class="plv num plro">'+money(V.cin)+'</span></div>':'')+
+    /* last month's card carryover (V.cin) isn't listed: it's in the total, and the Credit card line on Budget shows it */
     V.pays.map(payRow).join("")+
     '<div class="plgl">Held back</div><div class="plrefill" id="pl-refill" hidden></div>'+
     vb("cush","Cushion",'<span id="pl-cusn">set aside · not budgeted</span><button type="button" class="plsug" id="pl-use" hidden>Use cushion</button>',"plcush")+

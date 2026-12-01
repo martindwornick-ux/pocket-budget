@@ -501,7 +501,7 @@ with sync_playwright() as p:
         pg.click(".eqcard [data-iplan]")
         pg.wait_for_timeout(900)
         pt = pg.inner_text("#sheetRoot")
-        ok("Credit card from November" in pt and "$300.00" in pt and "$5,904.60" in pt, "December's Planned lists Credit card from November $300.00 under Coming in")
+        ok("Credit card from November" not in pt and "$5,904.60" in pt, "December's Planned keeps the $300 in its $5,904.60 total without listing it")
         shot("planned-december-card")
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(600)
