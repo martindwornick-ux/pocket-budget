@@ -479,6 +479,12 @@ with sync_playwright() as p:
         ok("$900.00" in cc and "Carries into December" in cc and "$300.00" in cc, "owed $900.00 − $50 rewards − $550 payment: $300.00 carries into December")
         pg.locator("#pl-cc").scroll_into_view_if_needed()
         shot("planned-credit-card")
+        # section 3 shows the payment as its own line: MSUFCU − payment − left on the card + rewards
+        keyin("bank", 300000)
+        pm = "".join(pg.inner_text("#pl-payn").split())
+        ok("yourcardpayment$550.00" in pm and "leftonthecard$350.00" in pm and "cardrewards$50.00" in pm, "the accounts math lists the $550.00 payment, $350.00 left on the card and $50.00 rewards (%s)" % pm[:160])
+        pg.locator("#pl-payn").scroll_into_view_if_needed()
+        shot("planned-accounts-math")
         pg.click("#pl-ok")
         pg.wait_for_timeout(1000)
         nb = pg.evaluate("__fs.store()['users/test-user/budgets/2026-11']")["income"][0]

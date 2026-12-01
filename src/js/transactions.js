@@ -603,7 +603,7 @@ function plannedSheet(){
     vb("bank","MSUFCU balance",'<span id="pl-bankat">from your MSUFCU app</span>',"plbk")+
     '<div class="plcmp"><div class="plgl" style="margin-top:0">At the end of '+MONTHS[m-1]+'…</div>'+
       '<div class="plrow"><span>Your budget says you\'ll have</span><b class="num" id="pl-exp"></b></div><button type="button" class="plmt" data-mt="pl-expn">See the math ›</button><div class="plmath" id="pl-expn" hidden></div>'+
-      '<div class="plrow" id="pl-pay"><span>Your accounts say you\'ll have</span><b class="num" id="pl-payv"></b></div><button type="button" class="plmt" id="pl-paymt" data-mt="pl-payn">See the math ›</button><div class="plmath" id="pl-payn" hidden></div>'+
+      '<div class="plrow" id="pl-pay"><span>Your accounts say you\'ll have</span><b class="num" id="pl-payv"></b></div><button type="button" class="plmt" id="pl-paymt" data-mt="pl-payn">Hide the math ‹</button><div class="plmath" id="pl-payn"></div>'+
       '<div class="pldiff" id="pl-diff" hidden></div><div class="plguess" id="pl-guess" hidden></div><button class="plfix" id="pl-fix" hidden></button></div>'+
     '<button type="button" class="plven" id="pl-ven" hidden></button><div class="pvl" id="pl-venl" hidden></div></div>'+
     '<div class="btnrow" style="margin-top:16px"><button class="btn sec" id="pl-x">Cancel</button><button class="btn" id="pl-ok">Save</button></div><div class="plpad" id="pl-pad" hidden></div>',
@@ -667,7 +667,7 @@ function plannedSheet(){
       const have=V.bankAmt==null?null:round2(V.bankAmt-(useCard?owed-V.rew:0));
       const proj=have==null?null:round2(have+pendSum-fut);sh.querySelector("#pl-paymt").hidden=proj==null;
       if(proj!=null){sh.querySelector("#pl-payv").textContent=money(proj);
-        sh.querySelector("#pl-payn").innerHTML=mrow("MSUFCU now",V.bankAmt)+(useCard?mrow("card you owe",owed,"− ")+(V.rew?mrow("card rewards",V.rew,"+ "):""):"")+(pendSum?mrow("paychecks coming",pendSum,"+ "):"")+(fut?mrow("upcoming transactions",fut,"− "):"")}
+        sh.querySelector("#pl-payn").innerHTML=mrow("MSUFCU now",V.bankAmt)+(useCard?(V.pay!=null?mrow("your card payment",V.pay,"− ")+mrow("left on the card",round2(owed-V.pay),"− "):mrow("card you owe",owed,"− "))+(V.rew?mrow("card rewards",V.rew,"+ "):""):"")+(pendSum?mrow("paychecks coming",pendSum,"+ "):"")+(fut?mrow("upcoming transactions",fut,"− "):"")}
       else{sh.querySelector("#pl-payv").innerHTML='<span class="ph" style="font-size:14px;font-weight:500">enter MSUFCU balance</span>';sh.querySelector("#pl-payn").hidden=true}
       const dv=sh.querySelector("#pl-diff"),fx=sh.querySelector("#pl-fix"),gs=sh.querySelector("#pl-guess");if(have==null){dv.hidden=true;fx.hidden=true;gs.hidden=true;return}
       const diff=round2(proj-expEnd);dv.hidden=false;
