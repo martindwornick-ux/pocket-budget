@@ -83,7 +83,7 @@ async function saveGroups(groups,income){
 function allItems(groups){const out=[];groups.forEach(g=>g.items.forEach(it=>out.push({g,it})));return out}
 const sAmt=t=>t.type==="income"?0:(t.type==="refund"?-1:1)*(+t.amount||0);
 function receivedMap(){const m={};S.tx.forEach(t=>{if(t.type==="income")m[t.itemId]=(m[t.itemId]||0)+(+t.amount||0)});return m}
-function spentMap(){const m={};S.tx.forEach(t=>{m[t.itemId]=(m[t.itemId]||0)+sAmt(t)});return m}
+function spentMap(){const m={};S.tx.forEach(t=>{m[t.itemId]=(m[t.itemId]||0)+sAmt(t)});groupsFor(S.ym).forEach(g=>{if(g.cardcarry)g.items.forEach(it=>{m[it.id]=(m[it.id]||0)+(+it.planned||0)})});return m /* card leftover lines count as spent in full */}
 
 /* ---------- Google Sheets link ---------- */
 const SHEET={id:"1Mym1STy0HBwhCcBAao_-awzpPA4J9f5_QgrHN8pXFTQ",tabId:2026001,tab:"Transactions",row:11};

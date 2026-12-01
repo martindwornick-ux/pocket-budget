@@ -167,7 +167,7 @@ document.addEventListener("keydown",e=>{if(!PAD||e.target.closest&&e.target.clos
 
 function categoryOptions(groups,sel,ym){
   let h='';const inc=incomeFor(ym||S.ym);if(inc.length&&(!COMBINED||inc.some(x=>x.id===sel))){h+='<optgroup label="Income received">';inc.forEach(x=>h+='<option value="'+esc(x.id)+'"'+(x.id===sel?" selected":"")+'>'+esc(x.name)+'</option>');h+='</optgroup>'}
-  groups.forEach(g=>{if(g.aside&&!g.items.some(it=>it.id===sel))return;h+='<optgroup label="'+esc(groupLbl(g,ym))+'">';g.items.forEach(it=>h+='<option value="'+esc(it.id)+'"'+(it.id===sel?" selected":"")+'>'+esc(it.name)+'</option>');h+='</optgroup>'});
+  groups.forEach(g=>{if((g.aside||g.cardcarry)&&!g.items.some(it=>it.id===sel))return;h+='<optgroup label="'+esc(groupLbl(g,ym))+'">';g.items.forEach(it=>h+='<option value="'+esc(it.id)+'"'+(it.id===sel?" selected":"")+'>'+esc(it.name)+'</option>');h+='</optgroup>'});
   return h;
 }
 function tVal(T){if(!T.ops.length)return Math.max(0,T.cur===""?0:+T.cur);

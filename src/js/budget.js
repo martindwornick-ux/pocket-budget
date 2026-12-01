@@ -338,9 +338,13 @@ async function planNextSheet(){
   /* paydays move forward to next month's dates (a 3-paycheck month gets its third check, and Planned grows by it) */
   if(inc[0]&&inc[0].parts){const old=partsPays(inc[0].parts),nw=rollPays(old,nx);if(nw&&nw!==old){const sum=a=>a.reduce((s,p)=>s+(+p.amt||0),0);
     inc[0].planned=round2((+inc[0].planned||0)+sum(nw)-sum(old));const np=Object.assign({},inc[0].parts,{pays:nw});delete np.p1;delete np.p2;delete np.d1;delete np.d2;inc[0].parts=np}}
+  /* this month's card leftover line (and its Carryover) belong to this month: they don't copy forward */
+  for(let i=groups.length-1;i>=0;i--)if(groups[i].cardcarry)groups.splice(i,1);
+  {const cc=cardIn(cur);if(cc&&inc[0]){inc[0].planned=round2((+inc[0].planned||0)-cc);if(inc[0].parts)inc[0].parts=Object.assign({},inc[0].parts,{carry:round2((+inc[0].parts.carry||0)-cc)})}}
   const INC=incomeTotal(inc);
+  const CB=cardBlock(cur,nx,S.tx,null);
   const spentBy=(list,id)=>round2(list.filter(t=>t.itemId===id&&t.type!=="income").reduce((a,t)=>a+sAmt(t),0));
-  const rows=[];groups.forEach(g=>g.items.forEach(it=>{
+  const rows=[];groups.forEach(g=>{if(g.cardcarry)return;g.items.forEach(it=>{
     const sp=txs.map(l=>spentBy(l,it.id)),pl=mons.map(ym=>{const f=findItem(groupsFor(ym),it.id);return f?(+f.it.planned||0):0});
     const used=sp.filter((v,i)=>v>0||pl[i]>0),avg=Math.round(used.length?used.reduce((a,v)=>a+v,0)/used.length:0),keep=+it.planned||0,fixed=isFixed(it,g);
     const over=pl.every((p,i)=>p>0&&sp[i]>p+.5);
@@ -348,13 +352,13 @@ async function planNextSheet(){
     const prevAvg=(sp[0]+sp[1])/2,spike=big&&+big.amount>200&&sp[2]>2*Math.max(prevAvg,1)&&+big.amount>sp[2]*.4;
     let note=fixed?"Fixed: same every month":spike?MONTHS[m-1]+" had a one-time "+money(+big.amount).replace(/\.00$/,"")+(big.merchant?" ("+big.merchant+")":""):over?"Over plan 3 months in a row":"";
     if(g.aside)note="Set aside for "+nextMonthName(nx);if(g.fund)note="Savings fund: adds to what's saved";
-    rows.push({id:it.id,name:it.name,keep,avg,over,fixed,note,half:over?Math.round(keep+(avg-keep)/2):null,v:keep})}));
+    rows.push({id:it.id,name:it.name,keep,avg,over,fixed,note,half:over?Math.round(keep+(avg-keep)/2):null,v:keep})})});
   const sav=rows.find(r=>/saving/i.test(r.name));
   const chip=(r,label,val)=>'<button class="pnc'+(Math.round(r.v)===Math.round(val)?" on":"")+'" data-pk="'+esc(r.id)+'" data-pv="'+val+'">'+label+' '+money(val).replace(/\.00$/,"")+'</button>';
   const body=rows.map(r=>'<div class="pnr" data-row="'+esc(r.id)+'"><div class="pnrt"><span>'+esc(r.name)+(r.over?'<span class="pnf">always over</span>':'')+'</span><input class="pnv num" inputmode="decimal" data-pid="'+esc(r.id)+'" value="'+Math.round(r.v)+'" aria-label="'+esc(r.name)+' for '+MONTHS[+nx.slice(5)-1]+'"></div>'+(r.note?'<div class="pnn">'+esc(r.note)+'</div>':'')+
     (!r.fixed&&Math.abs(r.avg-r.keep)>=1?'<div class="pnch">'+chip(r,"Keep",r.keep)+chip(r,"3-mo avg",r.avg)+(r.half!=null&&Math.abs(r.half-r.keep)>=1&&Math.abs(r.half-r.avg)>=1?chip(r,"Meet halfway",r.half):"")+'</div>':'')+'</div>').join("");
   openSheet('<h3>Plan '+MONTHS[+nx.slice(5)-1]+'</h3><p class="note" style="margin:-6px 0 6px">Starting from '+MONTHS[m-1]+'. Change only what you want.</p>'+
-    '<div class="pntot"><div class="pntr"><span>Planned <b class="num">'+money(INC)+'</b></span><span id="pnLeft"></span></div><div class="pnbar"><i id="pnBar"></i></div></div>'+body+
+    '<div class="pntot"><div class="pntr"><span>Planned <b class="num">'+money(INC)+'</b></span><span id="pnLeft"></span></div><div class="pnbar"><i id="pnBar"></i></div></div>'+CB.html+body+
     '<button class="btn" id="pnGo" style="width:100%;margin-top:14px">Start '+MONTHS[+nx.slice(5)-1]+'</button><p class="note" style="text-align:center;margin:8px 0 0">You can still edit anything afterward.</p>',
   sh=>{const val=id=>{const r=rows.find(x=>x.id===id);return r};
     const recalc=()=>{const sum=round2(rows.reduce((a,r)=>a+(+r.v||0),0)),d=round2(INC-sum),b=sh.querySelector("#pnBar");b.style.width=Math.min(100,INC>0?sum/INC*100:0)+"%";b.style.background=d<-.004?"var(--over)":"var(--prog)";
@@ -364,9 +368,10 @@ async function planNextSheet(){
       row.querySelector(".pnv").value=Math.round(r.v);row.querySelectorAll(".pnc").forEach(x=>x.classList.toggle("on",x===c));try{haptic()}catch(_){}recalc()});
     sh.addEventListener("input",e=>{const i=e.target.closest(".pnv");if(!i)return;const r=val(i.dataset.pid),v=parseFloat(i.value.replace(/[^0-9.]/g,""));r.v=isNaN(v)?0:v;
       i.closest(".pnr").querySelectorAll(".pnc").forEach(x=>x.classList.toggle("on",Math.round(+x.dataset.pv)===Math.round(r.v)));recalc()});
-    recalc();
+    recalc();CB.bind(sh);
     sh.querySelector("#pnGo").onclick=async e=>{const b=e.currentTarget;let d=recalc();if(d>.004&&sav)sav.v=round2(sav.v+d);
       const gs=JSON.parse(JSON.stringify(groups));gs.forEach(g=>g.items.forEach(it=>{const r=rows.find(x=>x.id===it.id);if(r)it.planned=round2(+r.v||0)}));
+      const cv=CB.value();applyCardLeft(gs,inc,cv==null?0:cv,cur,CB.meta());if(cv!=null)ls.set("pb.cardDone",nx);
       b.disabled=true;b.textContent="Saving…";
       try{await S.db.doc("budgets/"+nx).set({groups:gs,income:inc,updatedAt:new Date().toISOString()});S.budgets[nx]={groups:gs,income:inc};closeSheet();try{haptic()}catch(_){}
         toast(MONTHS[+nx.slice(5)-1]+" is set");S.ym=nx;S.upcoming=false;subscribeTx();render();window.scrollTo(0,0)}
@@ -382,7 +387,7 @@ function greetHTML(itot,t0){if(S.ym!==ymOf(today())||!itot)return"";const hr=new
   return '<p class="greet">'+hi+(nm?", "+esc(nm):"")+' · <span class="num">'+tail+'</span></p>'}
 function renderBudget(groups,sm){
   if(!S.budgetsLoaded&&S.dbState!=="none")return '<div class="empty">Loading…</div>';
-  let h=historyCardHTML()+closeBannerHTML()+planBannerHTML();
+  let h=historyCardHTML()+cardBannerHTML()+planBannerHTML();
   const inc=incomeFor(S.ym), itot=incomeTotal(inc), t0=totals(groups,sm), rm=receivedMap();
   h+=greetHTML(itot,t0);
   const v=COMBINED?"remaining":S.view;
@@ -411,11 +416,12 @@ function renderBudget(groups,sm){
     const gp=round2(g.items.reduce((a,it)=>a+(+it.planned||0),0)),gs=round2(g.items.reduce((a,it)=>a+(sm[it.id]||0),0)),gl=round2(gp-gs),gov=gl<0;
     const glp=gov?Math.min(100,gp>0?-gl/gp*100:100):(gp>0?Math.max(0,gl/gp*100):0),glow=!gov&&gp>0&&gs>0&&glp<=15;
     const fbal=g.fund?round2(g.items.reduce((a,it)=>a+fundInfo(it.id,S.ym,sm).bal,0)):0;
-    const gsum=g.fund?money(fbal)+' saved':g.aside?money(gp):(gov?money(-gl)+' over':money(gl)+' left');
+    const gsum=g.fund?money(fbal)+' saved':g.aside||g.cardcarry?money(gp):(gov?money(-gl)+' over':money(gl)+' left');
     h+='<section class="card gcard'+(open?' open':'')+(g.aside?' ascard':'')+(g.fund?' fdcard':'')+'"><div class="chead"><button class="gtog" data-gtog="'+esc(g.id)+'" aria-expanded="'+open+'"><h2>'+esc(groupLbl(g))+'</h2><span class="gsum num'+(gov?' neg':'')+'">'+gsum+'</span><svg class="gchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="dots" data-gmenu="'+esc(g.id)+'" aria-label="Options for '+esc(groupLbl(g))+'"><svg width="26" height="8" viewBox="0 0 26 8" fill="currentColor"><circle cx="4" cy="4" r="3"/><circle cx="13" cy="4" r="3"/><circle cx="22" cy="4" r="3"/></svg></button></div>';
-    if(!open){h+='<button class="gmini" data-gtog="'+esc(g.id)+'" tabindex="-1" aria-hidden="true">'+(g.aside||g.fund?'':'<div class="track fill cb"><i class="'+(gov?'ov':glow?'low':'')+'" style="width:'+(gov?Math.max(4,glp):glp).toFixed(1)+'%;margin-left:0"></i></div>')+'<span class="num">'+(g.fund?'Adding '+money(gp)+' in '+MONTHS[+S.ym.slice(5)-1]:g.aside?'Setting aside for '+esc(nextMonthName()):money(gs)+' spent of '+money(gp))+' · '+g.items.length+' item'+(g.items.length===1?'':'s')+'</span></button></section>';return}
+    if(!open){h+='<button class="gmini" data-gtog="'+esc(g.id)+'" tabindex="-1" aria-hidden="true">'+(g.aside||g.fund||g.cardcarry?'':'<div class="track fill cb"><i class="'+(gov?'ov':glow?'low':'')+'" style="width:'+(gov?Math.max(4,glp):glp).toFixed(1)+'%;margin-left:0"></i></div>')+'<span class="num">'+(g.cardcarry?'Already spent · paid with your card payment':g.fund?'Adding '+money(gp)+' in '+MONTHS[+S.ym.slice(5)-1]:g.aside?'Setting aside for '+esc(nextMonthName()):money(gs)+' spent of '+money(gp))+' · '+g.items.length+' item'+(g.items.length===1?'':'s')+'</span></button></section>';return}
     const solo=g.items.length===1&&g.items[0].name.trim().toLowerCase()===g.name.trim().toLowerCase();
     if(g.aside)h+='<p class="ashint">Saved from '+MONTHS[+S.ym.slice(5)-1]+'\'s money, paid in '+nextMonthName()+'. Not counted as spending. It carries into '+nextMonthName()+' as starting money.</p>';
+    if(g.cardcarry)h+='<p class="ashint">Charged in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+' and still on the card. It\'s already counted as spent there, so it doesn\'t come out of '+MONTHS[+S.ym.slice(5)-1]+'\'s Remaining. The same amount is in Carryover. Tap it to change what you paid.</p>';
     if(g.fund)h+='<p class="ashint">Money you\'re saving up, with no set date to use it. Not counted as spending, and it stays saved month to month. When you use some, log it on its item.</p>';
     g.items.forEach(it=>{h+=g.fund?fundItemHTML(it,sm):itemHTML(it,sm,solo)});
     h+='<button class="addlink quiet" data-additem="'+esc(g.id)+'">Add item</button></section>';
@@ -425,6 +431,7 @@ function renderBudget(groups,sm){
   if(orphan)h+='<section class="card"><div class="chead"><h2>Uncategorized</h2></div><button class="item" data-tab-go="tx"><div class="irow"><span class="nm">Needs a category</span><span class="v num">'+money(orphan)+'</span></div></button></section>';
   h+='<button class="ghost" id="addGroup">+ Add Group</button>';
   h+='<button class="ghost" id="addFund">+ Savings fund</button>';
+  if(!groups.some(g=>g.cardcarry)&&S.budgets[ymAdd(S.ym,-1)])h+='<button class="ghost" data-cardleft="1">+ '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+' card leftover</button>';
   if(!groups.some(g=>g.aside))h+='<button class="ghost" id="addAside">+ Set aside for '+esc(nextMonthName())+'</button>';
   return h;
 }

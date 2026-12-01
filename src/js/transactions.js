@@ -415,7 +415,7 @@ function subSheet(sub){
     (rows?'<div class="sublist">'+rows+'</div>':'<p class="note">Nothing in '+esc(sub)+' this month.</p>')+'<div class="btnrow" style="margin-top:14px"><button class="btn sec" id="ss-done">Done</button></div>',
     sh=>{sh.querySelector("#ss-done").onclick=closeSheet;sh.querySelectorAll("[data-tx]").forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.tx);if(t)isHist(t)?histSheet(t):txSheet(t)})});
 }
-function itemSheet(id,preSub){
+function itemSheet(id,preSub){{const f0=findItem(groupsFor(S.ym),id);if(f0&&f0.g.cardcarry){cardLeftSheet();return}}
   const groups=JSON.parse(JSON.stringify(groupsFor(S.ym)));const f=findItem(groups,id);if(!f)return;
   const list=sortedTx().filter(t=>t.itemId===id);const spent=round2(list.reduce((a,t)=>a+sAmt(t),0)),back=round2(list.filter(t=>t.type==="refund"||t.type==="income").reduce((a,t)=>a+(+t.amount||0),0));
   const isM=id===MISC_ID,NOSUB="No subcategory",subOf=t=>t.sub||NOSUB;
@@ -579,7 +579,7 @@ function plannedSheet(){
   const payRow=(p,i)=>vb("p"+i,"Paycheck "+(i+1),'<span class="plds"><span class="pldt" data-dt="'+i+'"></span><input type="date" class="pld" data-pd="'+i+'" value="'+esc(p.d)+'" aria-label="Paycheck '+(i+1)+' date"></span>');
   openSheet('<h3>Planned for '+MONTHS[m-1]+'</h3>'+(V.pays.length>=3?'<p class="plbadge">3 paychecks this month</p>':'')+(sched?'<p class="note" style="margin:-4px 0 6px">Paydays filled in from your every-2-weeks schedule.</p>':'')+
     '<h4 class="plst">1 · Money to budget</h4><div class="plgl">Coming in</div>'+
-    vb("carry","Carryover",'from '+MONTHS[+prev.slice(5)-1]+'<button class="plsug" id="pl-sug" hidden></button>')+(ym===ymOf(td)&&S.budgets[prev]&&S.db?'<div class="plclw"><button type="button" class="plsug" id="pl-close">Close '+MONTHS[+prev.slice(5)-1]+' with your accounts ›</button></div>':'')+
+    vb("carry","Carryover",'from '+MONTHS[+prev.slice(5)-1]+'<button class="plsug" id="pl-sug" hidden></button>')+
     (V.fwd?'<div class="plf plfw"><label>Set aside in '+MONTHS[+prev.slice(5)-1]+'<small>for '+esc(nmList(ahIn))+'</small></label><span class="plv num plro">'+money(V.fwd)+'</span></div>':'')+
     (showFwm?vb("fwm","Already in bank",'<span>for '+MONTHS[m-1].slice(0,3)+' bills, from adjustment</span><button type="button" class="plsug" id="pl-fwmv" hidden>Move from adjustment</button>'):'')+
     V.pays.map(payRow).join("")+vb("rew","Card rewards","off your card payment")+
@@ -694,7 +694,6 @@ function plannedSheet(){
     if(V.bank&&V.bank.at)sh.querySelector("#pl-bankat").textContent="last entered "+fmtD(V.bank.at);
     pad.addEventListener("click",e=>{if(e.target.closest("#pl-done"))sh.querySelector("#pl-limbox").hidden=true},true);
     refresh();
-    const clb=sh.querySelector("#pl-close");if(clb)clb.onclick=e=>{e.preventDefault();e.stopPropagation();monthCloseSheet()};
     txForMonth(prev).then(list=>{const r=budgetLeft(prev,ym,list),b=sh.querySelector("#pl-sug");if(!b||!(r.pi>0))return;
       const all=r.left;b.hidden=false;b.textContent="Use "+money(all);b.onclick=e=>{e.preventDefault();e.stopPropagation();setF("carry",all);refresh();try{haptic()}catch(_){}}}).catch(()=>{});
     sh.querySelector("#pl-x").onclick=closeSheet;
@@ -706,99 +705,84 @@ function plannedSheet(){
       if(await saveGroups(gs,newInc)){S.budgets[ym]=Object.assign({},S.budgets[ym]||{},{groups:gs,income:newInc});closeSheet();toast("Planned "+money(t));render()}};
   });
 }
-/* ---------- Close last month: set this month's carryover from your accounts ----------
-   Every purchase is counted as spent on its own date, so whatever the card still owes (limit − available credit, pending
-   included) is last month's spending waiting to be paid out of MSUFCU. It doesn't matter when or how much you paid.
-   From your accounts:  MSUFCU − card owes + this month's spending so far − this month's income so far
-                        − set aside for this month − savings funds kept in MSUFCU
-   From Pocket Budget:  last month's income − its spending (fund use paid from the fund left out) − fund adds
-                        − set aside for this month + cushion left
-   Both are this month's carryover (parts.carry). They should match; the gap is something missing or still moving. */
+/* ---------- Card leftover: last month's card charges still unpaid become a bill in this month ----------
+   Purchases count as spent on their own date. Whatever's still on the card when the month ends (pending charges,
+   charges after the statement) gets paid out of next month's money. So next month gets a "Credit card" group
+   (cardcarry:true) with one item, "<Month> card leftover", and the same amount goes into its Carryover: the money is
+   still in MSUFCU, already set apart for the card. The line counts as spent in full (spentMap), so it doesn't touch
+   Remaining or $/day, and it's fixed (left out of Pace/Calendar/doodle).
+   leftover = owed from the month before (its own card-leftover line) + this month's card charges − what you paid.
+   Card charges = expenses minus refunds, without Venmo (from MSUFCU) and items paid from MSUFCU (pb.bankItems,
+   default: anything named mortgage). */
+const cardIn=ym=>round2(groupsFor(ym).filter(g=>g.cardcarry).reduce((a,g)=>a+g.items.reduce((b,it)=>b+(+it.planned||0),0),0));
+function bankItems(){try{const v=JSON.parse(ls.get("pb.bankItems")||"null");if(Array.isArray(v))return new Set(v)}catch(_){}
+  const s=new Set();Object.keys(S.budgets).forEach(k=>((S.budgets[k]&&S.budgets[k].groups)||[]).forEach(g=>(g.items||[]).forEach(it=>{if(/mortgage/i.test(it.name))s.add(it.id)})));return s}
+function cardCharges(ym,list,bank){const cc=new Set();groupsFor(ym).forEach(g=>{if(g.cardcarry)g.items.forEach(it=>cc.add(it.id))});
+  const by={};let tot=0;list.forEach(t=>{if(t.type==="income"||isVenmoTx(t)||cc.has(t.itemId))return;const a=sAmt(t);if(bank.has(t.itemId)){by[t.itemId]=(by[t.itemId]||0)+a;return}tot+=a});
+  return{tot:round2(tot),off:by}}
+/* put the leftover on groups/inc (copies, changed in place). Income grows by the change, as Carryover. */
+function applyCardLeft(gs,inc,amt,from,meta){const old=round2(gs.filter(g=>g.cardcarry).reduce((a,g)=>a+g.items.reduce((b,it)=>b+(+it.planned||0),0),0));
+  for(let i=gs.length-1;i>=0;i--)if(gs[i].cardcarry)gs.splice(i,1);
+  amt=round2(Math.max(0,amt));if(amt>0)gs.push({id:"g-card",name:"Credit card",cardcarry:true,card:meta,items:[{id:"i-card-"+from,name:MONTHS[+from.slice(5)-1]+" card leftover",planned:amt,fixed:true}]});
+  const d=round2(amt-old);if(!d)return;if(!inc[0])inc.push({id:uid(),name:"Planned",planned:0});const x=inc[0];x.planned=round2((+x.planned||0)+d);
+  if(x.parts)x.parts=Object.assign({},x.parts,{carry:round2((+x.parts.carry||0)+d)})}
+function cardBannerHTML(){const td=today(),ym=S.ym,prev=ymAdd(ym,-1);
+  if(ym!==ymOf(td)||+td.slice(8)>15||!S.db||S.readOnly||!S.budgetsLoaded||!S.budgets[ym]||!S.budgets[prev]||ls.get("pb.cardDone")===ym)return "";
+  if(groupsFor(ym).some(g=>g.cardcarry))return "";
+  return '<button class="card pnban" data-cardleft="1"><span class="pnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></svg></span><span class="pnt"><b>'+MONTHS[+prev.slice(5)-1]+' card leftover</b><small>What\'s still on the card after your payment</small></span>'+CHEV+'</button>'}
+/* the card block: shared by the Card leftover sheet and Plan next month. from = month spent, list = its transactions,
+   gsFrom = its groups (for its own leftover line). Returns {html, bind(sh,onChange), value()} */
+function cardBlock(from,to,list,paid0){const FM=MONTHS[+from.slice(5)-1],TM=MONTHS[+to.slice(5)-1],owed=cardIn(from),PRV=MONTHS[+ymAdd(from,-1).slice(5)-1];
+  let bank=bankItems(),C=cardCharges(from,list,bank),paid=paid0;
+  const nm=id=>{const f=findItem(groupsFor(from),id)||findItem(groupsFor(ymAdd(from,-1)),id);return f?f.it.name:"Removed item"};
+  const left=()=>round2(owed+C.tot-(paid||0));
+  const offIds=()=>Object.keys(C.off);
+  const offHTML=()=>{const ids=[...new Set(offIds().concat([...bank].filter(id=>findItem(groupsFor(from),id))))];
+    const cand=allItems(groupsFor(from)).filter(z=>!z.g.cardcarry&&!z.g.fund&&!z.g.aside).map(z=>z.it.id);const all=[...new Set(ids.concat(cand))];
+    return all.map(id=>'<label class="ckrow"><input type="checkbox" data-bank="'+esc(id)+'"'+(bank.has(id)?" checked":"")+'><span>'+esc(nm(id))+'</span></label>').join("")};
+  const html='<div class="ckblk"><div class="plgl" style="margin-top:0">Credit card</div>'+
+    (owed?'<div class="cmr"><span>Still owed from '+PRV+'<small>'+FM+'\'s Credit card line</small></span><span class="num">'+money(owed)+'</span></div>':'')+
+    '<div class="cmr"><span>'+FM+' card charges<small id="ck-offn"></small></span><span class="num" id="ck-ch"></span></div>'+
+    '<button type="button" class="plsug" id="ck-offb" style="margin:2px 0 6px">Paid from MSUFCU, not the card ›</button><div class="cklist" id="ck-list" hidden></div>'+
+    '<div class="plf cmf"><label for="ck-paid">You paid toward the card<small>payments for '+FM+'\'s charges</small></label><input id="ck-paid" class="cmi num" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="'+(paid==null?"":(+paid).toFixed(2))+'"></div>'+
+    '<div class="cmtot"><span id="ck-totl"></span><b class="num" id="ck-left"></b></div><p class="note" id="ck-note" style="margin:4px 0 0"></p></div>';
+  let onCh=()=>{};
+  const draw=sh=>{const offT=round2(Object.values(C.off).reduce((a,v)=>a+v,0)),n=offIds().length;
+    sh.querySelector("#ck-ch").textContent=money(C.tot);
+    sh.querySelector("#ck-offn").textContent="Venmo"+(n?" and "+offIds().map(nm).join(", ")+" ("+money(offT)+")":"")+" left out";
+    const l=left(),el=sh.querySelector("#ck-left");
+    if(paid==null){sh.querySelector("#ck-totl").textContent="Enter what you paid";el.textContent="";sh.querySelector("#ck-note").textContent="Your statement's payment, plus anything extra you paid toward "+FM+".";}
+    else if(l>0.004){sh.querySelector("#ck-totl").textContent="Carries into "+TM;el.textContent=money(l);el.style.color="";
+      sh.querySelector("#ck-note").textContent="Still on the card. "+TM+" gets a bill for "+money(l)+" and the same amount in Carryover. It's already spent, so "+TM+"'s Remaining doesn't change.";}
+    else{sh.querySelector("#ck-totl").textContent=l<-0.004?"Paid more than you charged":"All paid off";el.textContent=money(0);el.style.color="var(--ok)";
+      sh.querySelector("#ck-note").textContent=l<-0.004?"You paid "+money(-l)+" more than "+FM+"'s charges. Check the amount, or uncheck an item that went on the card.":"Nothing carries into "+TM+".";}
+    onCh()};
+  return{html,value:()=>paid==null?null:left(),meta:()=>({from,paid:round2(paid||0),charges:C.tot,owed,off:offIds()}),
+    bind:(sh,cb)=>{if(cb)onCh=cb;
+      sh.querySelector("#ck-paid").addEventListener("input",e=>{const v=parseFloat(String(e.target.value).replace(/[^0-9.]/g,""));paid=isNaN(v)?null:v;draw(sh)});
+      sh.querySelector("#ck-offb").onclick=e=>{e.preventDefault();e.stopPropagation();const l=sh.querySelector("#ck-list");if(l.hidden)l.innerHTML=offHTML();l.hidden=!l.hidden};
+      sh.querySelector("#ck-list").addEventListener("change",e=>{const c=e.target.closest("[data-bank]");if(!c)return;c.checked?bank.add(c.dataset.bank):bank.delete(c.dataset.bank);
+        ls.set("pb.bankItems",JSON.stringify([...bank]));C=cardCharges(from,list,bank);draw(sh)});
+      draw(sh)}}}
+async function cardLeftSheet(){const ym=S.ym,from=ymAdd(ym,-1),FM=MONTHS[+from.slice(5)-1],TM=MONTHS[+ym.slice(5)-1];
+  if(!S.budgets[ym]){toast("Plan "+TM+" first");return}
+  openSheet('<h3>'+FM+' card leftover</h3><p class="note">Adding up '+FM+'…</p>');
+  const list=await txForMonth(from),cur=groupsFor(ym).find(g=>g.cardcarry),blk=cardBlock(from,ym,list,cur&&cur.card&&cur.card.paid!=null?cur.card.paid:null);
+  openSheet('<h3>'+FM+' card leftover</h3>'+blk.html+'<button class="btn" id="ck-go" style="width:100%;margin-top:14px">Save</button>'+(cur?'':'<button class="addlink" id="ck-none" style="width:100%;justify-content:center;margin-top:6px">Nothing carried over</button>'),
+  sh=>{const go=sh.querySelector("#ck-go");blk.bind(sh,()=>{const v=blk.value();go.textContent=v==null?"Save":v>0.004?(cur?"Update to ":"Add ")+money(v)+(cur?"":" to "+TM):cur?"Remove the leftover bill":"Save"});
+    const save=async v=>{const gs=JSON.parse(JSON.stringify(groupsFor(ym))),inc=JSON.parse(JSON.stringify(incomeFor(ym)));applyCardLeft(gs,inc,v,from,blk.meta());
+      if(await saveGroups(gs,inc)){ls.set("pb.cardDone",ym);closeSheet();try{haptic()}catch(_){}toast(v>0.004?money(v)+" added to "+TM:"Nothing carries into "+TM);render()}};
+    go.onclick=()=>{const v=blk.value();if(v==null){toast("Enter what you paid");shake(sh.querySelector("#ck-paid"));return}save(v)};
+    const no=sh.querySelector("#ck-none");if(no)no.onclick=()=>{ls.set("pb.cardDone",ym);closeSheet();render()}});
+}
 function budgetLeft(prev,ym,list){
   const pi=incomeTotal(incomeFor(prev)),gs=groupsFor(prev),sm={};list.forEach(t=>{sm[t.itemId]=(sm[t.itemId]||0)+sAmt(t)});
   let adds=0,covered=0;allItems(gs).forEach(({g,it})=>{if(!g.fund)return;adds+=+it.planned||0;const f=fundInfo(it.id,prev,sm);covered+=f.now-f.over});
   const b=S.budgets[prev],pt=b&&Array.isArray(b.income)&&b.income[0]&&b.income[0].parts||null;
   const pc=pt&&pt.cush?round2(+pt.cush-(Array.isArray(pt.cushUsed)?pt.cushUsed:[]).reduce((a,u)=>a+(+u.amt||0),0)):0;
   const spent=round2(list.reduce((a,t)=>a+sAmt(t),0)),fwd=round2(asideFor(ym).reduce((a,z)=>a+(+z.it.planned||0),0));
-  return{pi,spent,adds:round2(adds),covered:round2(covered),pc,fwd,left:round2(pi-spent+covered-adds-fwd+pc)}}
-function closeBannerHTML(){const td=today(),ym=S.ym,prev=ymAdd(ym,-1);
-  if(ym!==ymOf(td)||+td.slice(8)>10||!S.db||S.readOnly||!S.budgetsLoaded||!S.budgets[ym]||!S.budgets[prev])return "";
-  const x=incomeFor(ym)[0],c=x&&x.parts&&x.parts.closed;if(c&&c.ym===prev)return "";
-  return '<button class="card pnban" data-closemonth="1"><span class="pnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/><path d="M15.5 14.5l1.5 1.5 3-3"/></svg></span><span class="pnt"><b>Close '+MONTHS[+prev.slice(5)-1]+'</b><small>Set '+MONTHS[+ym.slice(5)-1]+'\'s carryover from MSUFCU and your card</small></span>'+CHEV+'</button>'}
-async function monthCloseSheet(){
-  const ym=S.ym,prev=ymAdd(ym,-1),td=today(),PM=MONTHS[+prev.slice(5)-1],CM=MONTHS[+ym.slice(5)-1];
-  if(ym!==ymOf(td)){toast("Close a month from the month after it");return}
-  openSheet('<h3>Close '+PM+'</h3><p class="note">Adding up '+PM+'…</p>');
-  const list=await txForMonth(prev),BL=budgetLeft(prev,ym,list);
-  const inc=JSON.parse(JSON.stringify(incomeFor(ym))),x=inc[0]||null,pt=x&&x.parts||null;
-  const pb=S.budgets[prev],ppt=pb&&Array.isArray(pb.income)&&pb.income[0]&&pb.income[0].parts||null;
-  const fresh=o=>o&&o.amt!=null&&o.at===td?+o.amt:null;
-  const cp0=pt&&pt.cardPay||null;
-  const V={pay:cp0&&cp0.amt?+cp0.amt:null,payState:cp0&&cp0.state||"later",bank:fresh(pt&&pt.bank),avail:fresh(pt&&pt.card),lim:pt&&pt.cardLimit?+pt.cardLimit:ppt&&ppt.cardLimit?+ppt.cardLimit:10500,funds:ls.get("pb.fundsInBank")!=="0"};
-  /* this month so far: spending is already out of MSUFCU or on the card; income is already in MSUFCU */
-  const cur=S.tx.filter(t=>t.date<=td&&!isHist(t)),curSpent=round2(cur.reduce((a,t)=>a+sAmt(t),0));
-  const inTx=cur.filter(t=>t.type==="income").map(t=>+t.amount||0),pool=inTx.slice();
-  const pays=(pt?partsPays(pt):null)||scheduledPays(ym)||[];let extra=0;
-  pays.forEach(p=>{if(!p.amt||!p.d||p.d>td)return;const i=pool.findIndex(a=>Math.abs(a-p.amt)<.01);if(i>=0)pool.splice(i,1);else extra+=+p.amt});
-  const curIn=round2(inTx.reduce((a,v)=>a+v,0)+extra);
-  const smP={};list.forEach(t=>{smP[t.itemId]=(smP[t.itemId]||0)+sAmt(t)});
-  const fIds=[...fundIdSet()],fundBal=round2(fIds.reduce((a,id)=>a+Math.max(0,fundInfo(id,prev,smP).bal),0));
-  const fNames=allItems(groupsFor(prev)).filter(z=>z.g.fund).map(z=>z.it.name).filter((v,i,a)=>a.indexOf(v)===i).join(", ")||"Savings funds";
-  const aNames=asideFor(ym).map(z=>z.it.name).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
-  const curCarry=pt?+pt.carry||0:0;
-  const inp=(id,l,sub,v)=>'<div class="plf cmf"><label for="'+id+'">'+l+(sub?'<small>'+sub+'</small>':'')+'</label><input id="'+id+'" class="cmi num" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="'+(v==null?"":v.toFixed(2))+'"></div>';
-  openSheet('<h3>Close '+PM+'</h3><p class="note" style="margin:-6px 0 6px">Today\'s numbers from your MSUFCU and card apps.</p>'+
-    inp("cm-bank","MSUFCU balance","checking, right now",V.bank)+
-    inp("cm-av","Card available credit","pending charges included",V.avail)+
-    inp("cm-lim","Card limit","",V.lim)+
-    inp("cm-pay","Card payment","what you're paying toward "+PM,V.pay)+
-    '<div class="cmseg" id="cm-ps" role="radiogroup" aria-label="Has the payment gone out?">'+[["later","Not paid yet"],["bank","Paid, not on card yet"],["both","Paid, on card"]].map(([k,l])=>'<button type="button" role="radio" data-ps="'+k+'" aria-checked="'+(V.payState===k)+'">'+l+'</button>').join("")+'</div>'+
-    (fundBal>0?'<label class="cmtg"><input type="checkbox" id="cm-fund"'+(V.funds?" checked":"")+'><span>'+esc(fNames)+' ('+money(fundBal)+') is kept in MSUFCU</span></label>':'')+
-    '<div class="cmmath" id="cm-math"></div>'+
-    '<div class="cmtot"><span>Free to carry into '+CM+'</span><b class="num" id="cm-free"></b></div>'+
-    '<div class="cmcmp" id="cm-cmp"></div>'+
-    '<button class="btn" id="cm-use" style="width:100%;margin-top:14px"></button>'+
-    '<button class="addlink" id="cm-alt" style="width:100%;justify-content:center;margin-top:6px" hidden></button>'+
-    '<p class="note" style="text-align:center;margin:8px 0 0">'+(curCarry?CM+'\'s carryover is '+money(curCarry)+' now. ':'')+'It goes into '+CM+'\'s Planned as Carryover.</p>',
-  sh=>{const num=id=>{const el=sh.querySelector(id);if(!el)return null;const v=parseFloat(String(el.value).replace(/[^0-9.\-]/g,""));return isNaN(v)?null:v};
-    let res=null;
-    const row=(l,v,sub)=>'<div class="cmr"><span>'+l+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="num">'+(v<0?"−":"+")+money(Math.abs(v))+'</span></div>';
-    const draw=()=>{const bank=num("#cm-bank"),av=num("#cm-av"),lim=num("#cm-lim")||0,fb=sh.querySelector("#cm-fund");V.funds=fb?fb.checked:false;
-      const m=sh.querySelector("#cm-math"),fr=sh.querySelector("#cm-free"),cmp=sh.querySelector("#cm-cmp"),use=sh.querySelector("#cm-use"),alt=sh.querySelector("#cm-alt");
-      if(bank==null||av==null){m.innerHTML='';fr.innerHTML='<span class="ph" style="font-size:15px">enter both balances</span>';
-        cmp.className="cmcmp";cmp.innerHTML='Pocket Budget says '+PM+' ended with <b class="num">'+money(BL.left)+'</b> to carry.';
-        use.textContent="Use "+money(BL.left)+" from Pocket Budget";res=BL.left;alt.hidden=true;return}
-      const owed0=round2(lim-av),fund=V.funds?fundBal:0,pay=num("#cm-pay")||0,ps=V.payState;
-      /* everything is shown as it'll be after the payment: a payment not made yet comes out of both; one that left MSUFCU
-         but isn't on the card yet only comes off what the card owes; one the card already shows is in both balances */
-      const bankA=round2(bank-(pay&&ps==="later"?pay:0)),owed=round2(owed0-(pay&&ps!=="both"?pay:0));
-      const acct=round2(bankA-owed+curSpent-curIn-BL.fwd-fund);
-      m.innerHTML=row(pay?"MSUFCU after your payment":"MSUFCU",bankA,pay&&ps==="later"?money(bank)+" now − "+money(pay)+" payment":"")+
-        (owed<-.004?row("Card overpaid",-owed,"credit on the card, counts as money you have"):row(pay?"Card still owes after payment":"Card still owes",-owed,(pay?"stays on the card, already covered by this money":PM+" spending not paid off yet")))+
-        (curSpent?row(CM+" spending so far",curSpent,"already out of these balances"):"")+(curIn?row(CM+" income so far",-curIn,"already in MSUFCU"):"")+
-        (BL.fwd?row("Set aside for "+CM,-BL.fwd,aNames):"")+(fund?row(fNames,-fund,"stays saved"):"");
-      fr.textContent=money(acct);fr.style.color=acct<0?"var(--over)":"var(--ok)";
-      const d=round2(acct-BL.left);
-      if(Math.abs(d)<1){cmp.className="cmcmp ok";cmp.innerHTML='Matches Pocket Budget ('+money(BL.left)+' left from '+PM+'). Your books are clean ✓';alt.hidden=true}
-      else{cmp.className="cmcmp bad";cmp.innerHTML='Pocket Budget says <b class="num">'+money(BL.left)+'</b>, so your accounts are <b class="num">'+money(Math.abs(d))+'</b> '+(d<0?"short":"ahead")+'.<small>'+(d<0?"Look for a purchase you didn't log, a charge you logged too low, or Venmo still moving.":"Look for a refund or deposit you didn't log, a double entry, or Venmo still moving.")+' Using your accounts\' number keeps '+CM+' honest either way.</small>';
-        alt.hidden=false;alt.textContent="Use Pocket Budget's "+money(BL.left)+" instead"}
-      use.textContent="Use "+money(acct)+" as "+CM+"'s carryover";res=acct};
-    sh.addEventListener("click",e=>{const b=e.target.closest("[data-ps]");if(!b)return;V.payState=b.dataset.ps;sh.querySelectorAll("[data-ps]").forEach(x=>x.setAttribute("aria-checked",String(x===b)));try{haptic()}catch(_){}draw()});
-    sh.addEventListener("input",draw);sh.addEventListener("change",e=>{if(e.target.id==="cm-fund"){ls.set("pb.fundsInBank",e.target.checked?"1":"0");draw()}});draw();
-    const save=async(v,fromAcct)=>{v=round2(v);const bank=num("#cm-bank"),av=num("#cm-av"),lim=num("#cm-lim");
-      const closed={ym:prev,at:td,carry:v,budget:BL.left,src:fromAcct?"accounts":"budget"};
-      let nx;const extraP={closed};if(lim)extraP.cardLimit=round2(lim);if(bank!=null)extraP.bank={amt:round2(bank),at:td};if(av!=null)extraP.card={amt:round2(av),at:td};const py=num("#cm-pay");extraP.cardPay=py?{amt:round2(py),state:V.payState,at:td}:null;
-      if(x&&x.parts){nx=Object.assign({},x,{planned:round2((+x.planned||0)+v-(+x.parts.carry||0)),parts:Object.assign({},x.parts,{carry:v},extraP)})}
-      else{/* no breakdown yet: keep the current total and put the carryover on top */
-        const old=x?+x.planned||0:0,ps=scheduledPays(ym)||[],fwd=BL.fwd,cush=ppt&&ppt.cush?round2(+ppt.cush-(Array.isArray(ppt.cushUsed)?ppt.cushUsed:[]).reduce((a,u)=>a+(+u.amt||0),0)):0;
-        const base=round2(fwd+ps.reduce((a,p)=>a+(+p.amt||0),0)-cush);
-        nx=Object.assign({},x||{id:uid(),name:"Planned"},{name:(x&&x.name)||"Planned",planned:round2(old+v),parts:Object.assign({carry:v,fwd,fwm:0,rew:0,cush,cushTarget:ppt?+(ppt.cushTarget!=null?ppt.cushTarget:ppt.cush)||0:0,cushUsed:[],adj:round2(old-base),pays:ps.map(p=>({d:p.d,amt:round2(+p.amt||0)}))},extraP)})}
-      const newInc=[nx].concat(inc.slice(1));
-      if(await saveGroups(JSON.parse(JSON.stringify(groupsFor(ym))),newInc)){closeSheet();try{haptic()}catch(_){}toast(CM+" carryover set to "+money(v));render()}};
-    sh.querySelector("#cm-use").onclick=()=>{const fromAcct=num("#cm-bank")!=null&&num("#cm-av")!=null;save(res,fromAcct)};
-    sh.querySelector("#cm-alt").onclick=()=>save(BL.left,false);
-  });
-}
+  const ccOut=cardIn(prev),ccIn=cardIn(ym);
+  return{pi,spent,adds:round2(adds),covered:round2(covered),pc,fwd,ccIn,left:round2(pi-spent-ccOut+covered-adds-fwd+pc+ccIn)}}
 function incomeSheet(id){
   const inc=JSON.parse(JSON.stringify(incomeFor(S.ym)));const isNew=!id;
   const x=isNew?{id:uid(),name:"Paycheck "+(inc.length+1),planned:0}:inc.find(i=>i.id===id);if(!x)return;
