@@ -376,3 +376,4 @@ div.txrow{cursor:pointer}
 .cmcmp{font-size:14px;color:var(--muted);margin-top:8px;padding:10px 12px;border-radius:14px;background:var(--sel)}.cmcmp small{display:block;font-size:13px;margin-top:4px;color:var(--muted)}
 .cmcmp.ok{color:var(--ok);font-weight:600}.cmcmp.bad{color:var(--fg)}.cmcmp.bad b{color:var(--over)}
 .plclw{padding:6px 0 8px;border-bottom:1px solid var(--line)}.plclw .plsug{margin:0;padding:5px 12px;font-size:13px}
+.cmseg{display:flex;gap:6px;padding:8px 0 10px;border-bottom:1px solid var(--line)}.cmseg button{flex:1;font:inherit;font-size:12.5px;font-weight:600;line-height:1.2;padding:8px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted)}.cmseg button[aria-checked="true"]{background:var(--sel);color:var(--link);border-color:var(--link)}
