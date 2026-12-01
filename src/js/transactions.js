@@ -640,7 +640,7 @@ function plannedSheet(){
         if(!(a>0)){toast("Enter how much to use");shake(sh.querySelector('[data-f="use"]'));return}if(a>cLeft()+.004){toast("That's more than your cushion");shake(sh.querySelector('[data-f="use"]'));return}if(!f){toast("Pick a budget item");return}
         totOverride=null;V.cushUsed.push({amt:a,itemId:id,name:f.it.name});V.useAmt=0;sh.querySelector("#pl-usebox").hidden=true;try{haptic()}catch(_){}refresh();return}
       const ux=el.closest("[data-unuse]");if(ux){totOverride=null;V.cushUsed.splice(+ux.dataset.unuse,1);refresh();return}
-      const mt=el.closest("[data-mt]");if(mt){const d=sh.querySelector("#"+mt.dataset.mt);d.hidden=!d.hidden;mt.textContent=d.hidden?"See the math ›":"Hide the math ‹";return}
+      const mt=el.closest("[data-mt]");if(mt){const d=sh.querySelector("#"+mt.dataset.mt);d.hidden=!d.hidden;if(mt.dataset.mt==="pl-payn")V.showPay=!d.hidden;mt.textContent=d.hidden?"See the math ›":"Hide the math ‹";return}
       if(el.closest("#pl-rfok")){totOverride=null;V.cush=V.cushTarget;refresh();return}
       if(el.closest("#pl-rfno")){V.cushTarget=V.cush;refresh();return}});
     const refresh=()=>{drawVen();sh.querySelectorAll("[data-f]").forEach(b=>{const v=getF(b.dataset.f);b.innerHTML=v==null||(!v&&b.dataset.f!=="tot")?'<span class="ph">$0.00</span>':money(v)});
@@ -666,7 +666,7 @@ function plannedSheet(){
         '<p class="note" style="margin:4px 0 0">'+(raw<-0.004?"Your payment is "+money(-raw)+" more than you owe. Check the numbers.":co>0?"Shows up in "+NXN+"'s Planned as Credit card from "+MONTHS[m-1]+", with a matching Credit card line, so "+NXN+"'s Remaining doesn't change."+(nxHas?"":" It's added when you plan "+NXN+"."):"You paid it all. Nothing carries into "+NXN+".")+'</p>'}
       const have=V.bankAmt==null?null:round2(V.bankAmt-(useCard?owed-V.rew:0));
       const proj=have==null?null:round2(have+pendSum-fut);sh.querySelector("#pl-paymt").hidden=proj==null;
-      if(proj!=null){sh.querySelector("#pl-payv").textContent=money(proj);
+      if(proj!=null){sh.querySelector("#pl-payv").textContent=money(proj);sh.querySelector("#pl-payn").hidden=V.showPay===false;
         sh.querySelector("#pl-payn").innerHTML=mrow("MSUFCU now",V.bankAmt)+(useCard?(V.pay!=null?mrow("your card payment",V.pay,"− ")+mrow("left on the card",round2(owed-V.pay),"− "):mrow("card you owe",owed,"− "))+(V.rew?mrow("card rewards",V.rew,"+ "):""):"")+(pendSum?mrow("paychecks coming",pendSum,"+ "):"")+(fut?mrow("upcoming transactions",fut,"− "):"")}
       else{sh.querySelector("#pl-payv").innerHTML='<span class="ph" style="font-size:14px;font-weight:500">enter MSUFCU balance</span>';sh.querySelector("#pl-payn").hidden=true}
       const dv=sh.querySelector("#pl-diff"),fx=sh.querySelector("#pl-fix"),gs=sh.querySelector("#pl-guess");if(have==null){dv.hidden=true;fx.hidden=true;gs.hidden=true;return}
