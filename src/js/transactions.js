@@ -705,75 +705,50 @@ function plannedSheet(){
       if(await saveGroups(gs,newInc)){S.budgets[ym]=Object.assign({},S.budgets[ym]||{},{groups:gs,income:newInc});closeSheet();toast("Planned "+money(t));render()}};
   });
 }
-/* ---------- Card leftover: last month's card charges still unpaid become a bill in this month ----------
-   Purchases count as spent on their own date. Whatever's still on the card when the month ends (pending charges,
-   charges after the statement) gets paid out of next month's money. So next month gets a "Credit card" group
-   (cardcarry:true) with one item, "<Month> card leftover", and the same amount goes into its Carryover: the money is
-   still in MSUFCU, already set apart for the card. The line counts as spent in full (spentMap), so it doesn't touch
-   Remaining or $/day, and it's fixed (left out of Pace/Calendar/doodle).
-   leftover = owed from the month before (its own card-leftover line) + this month's card charges − what you paid.
-   Card charges = expenses minus refunds, without Venmo (from MSUFCU) and items paid from MSUFCU (pb.bankItems,
-   default: anything named mortgage). */
+/* ---------- Card carryover (the owner's own method, Dec 1) ----------
+   On the 1st: owed = credit limit − available credit; minus card rewards; minus the payment (the posted amount, paid at
+   the start of the month). What's left is last month's spending still on the card. It becomes this month's
+   "Credit card" group (cardcarry:true) with one item "Card carried from <Month>", and the same amount goes into this
+   month's Carryover: the purchases were counted last month and the money is still in MSUFCU. The line counts as spent
+   in full (spentMap), so Remaining and $/day don't change; fixed:true keeps it out of Pace/Calendar/doodle. */
 const cardIn=ym=>round2(groupsFor(ym).filter(g=>g.cardcarry).reduce((a,g)=>a+g.items.reduce((b,it)=>b+(+it.planned||0),0),0));
-function bankItems(){try{const v=JSON.parse(ls.get("pb.bankItems")||"null");if(Array.isArray(v))return new Set(v)}catch(_){}
-  const s=new Set();Object.keys(S.budgets).forEach(k=>((S.budgets[k]&&S.budgets[k].groups)||[]).forEach(g=>(g.items||[]).forEach(it=>{if(/mortgage/i.test(it.name))s.add(it.id)})));return s}
-function cardCharges(ym,list,bank){const cc=new Set();groupsFor(ym).forEach(g=>{if(g.cardcarry)g.items.forEach(it=>cc.add(it.id))});
-  const by={};let tot=0;list.forEach(t=>{if(t.type==="income"||isVenmoTx(t)||cc.has(t.itemId))return;const a=sAmt(t);if(bank.has(t.itemId)){by[t.itemId]=(by[t.itemId]||0)+a;return}tot+=a});
-  return{tot:round2(tot),off:by}}
-/* put the leftover on groups/inc (copies, changed in place). Income grows by the change, as Carryover. */
 function applyCardLeft(gs,inc,amt,from,meta){const old=round2(gs.filter(g=>g.cardcarry).reduce((a,g)=>a+g.items.reduce((b,it)=>b+(+it.planned||0),0),0));
   for(let i=gs.length-1;i>=0;i--)if(gs[i].cardcarry)gs.splice(i,1);
-  amt=round2(Math.max(0,amt));if(amt>0)gs.push({id:"g-card",name:"Credit card",cardcarry:true,card:meta,items:[{id:"i-card-"+from,name:MONTHS[+from.slice(5)-1]+" card leftover",planned:amt,fixed:true}]});
+  amt=round2(Math.max(0,amt));if(amt>0)gs.push({id:"g-card",name:"Credit card",cardcarry:true,card:meta,items:[{id:"i-card-"+from,name:"Card carried from "+MONTHS[+from.slice(5)-1],planned:amt,fixed:true}]});
   const d=round2(amt-old);if(!d)return;if(!inc[0])inc.push({id:uid(),name:"Planned",planned:0});const x=inc[0];x.planned=round2((+x.planned||0)+d);
   if(x.parts)x.parts=Object.assign({},x.parts,{carry:round2((+x.parts.carry||0)+d)})}
 function cardBannerHTML(){const td=today(),ym=S.ym,prev=ymAdd(ym,-1);
-  if(ym!==ymOf(td)||+td.slice(8)>15||!S.db||S.readOnly||!S.budgetsLoaded||!S.budgets[ym]||!S.budgets[prev]||ls.get("pb.cardDone")===ym)return "";
+  if(ym!==ymOf(td)||+td.slice(8)>15||!S.db||S.readOnly||!S.budgetsLoaded||!S.budgets[ym]||ls.get("pb.cardDone")===ym)return "";
   if(groupsFor(ym).some(g=>g.cardcarry))return "";
-  return '<button class="card pnban" data-cardleft="1"><span class="pnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></svg></span><span class="pnt"><b>'+MONTHS[+prev.slice(5)-1]+' card leftover</b><small>What\'s still on the card after your payment</small></span>'+CHEV+'</button>'}
-/* the card block: shared by the Card leftover sheet and Plan next month. from = month spent, list = its transactions,
-   gsFrom = its groups (for its own leftover line). Returns {html, bind(sh,onChange), value()} */
-function cardBlock(from,to,list,paid0){const FM=MONTHS[+from.slice(5)-1],TM=MONTHS[+to.slice(5)-1],owed=cardIn(from),PRV=MONTHS[+ymAdd(from,-1).slice(5)-1];
-  let bank=bankItems(),C=cardCharges(from,list,bank),paid=paid0;
-  const nm=id=>{const f=findItem(groupsFor(from),id)||findItem(groupsFor(ymAdd(from,-1)),id);return f?f.it.name:"Removed item"};
-  const left=()=>round2(owed+C.tot-(paid||0));
-  const offIds=()=>Object.keys(C.off);
-  const offHTML=()=>{const ids=[...new Set(offIds().concat([...bank].filter(id=>findItem(groupsFor(from),id))))];
-    const cand=allItems(groupsFor(from)).filter(z=>!z.g.cardcarry&&!z.g.fund&&!z.g.aside).map(z=>z.it.id);const all=[...new Set(ids.concat(cand))];
-    return all.map(id=>'<label class="ckrow"><input type="checkbox" data-bank="'+esc(id)+'"'+(bank.has(id)?" checked":"")+'><span>'+esc(nm(id))+'</span></label>').join("")};
-  const html='<div class="ckblk"><div class="plgl" style="margin-top:0">Credit card</div>'+
-    (owed?'<div class="cmr"><span>Still owed from '+PRV+'<small>'+FM+'\'s Credit card line</small></span><span class="num">'+money(owed)+'</span></div>':'')+
-    '<div class="cmr"><span>'+FM+' card charges<small id="ck-offn"></small></span><span class="num" id="ck-ch"></span></div>'+
-    '<button type="button" class="plsug" id="ck-offb" style="margin:2px 0 6px">Paid from MSUFCU, not the card ›</button><div class="cklist" id="ck-list" hidden></div>'+
-    '<div class="plf cmf"><label for="ck-paid">You paid toward the card<small>payments for '+FM+'\'s charges</small></label><input id="ck-paid" class="cmi num" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="'+(paid==null?"":(+paid).toFixed(2))+'"></div>'+
-    '<div class="cmtot"><span id="ck-totl"></span><b class="num" id="ck-left"></b></div><p class="note" id="ck-note" style="margin:4px 0 0"></p></div>';
-  let onCh=()=>{};
-  const draw=sh=>{const offT=round2(Object.values(C.off).reduce((a,v)=>a+v,0)),n=offIds().length;
-    sh.querySelector("#ck-ch").textContent=money(C.tot);
-    sh.querySelector("#ck-offn").textContent="Venmo"+(n?" and "+offIds().map(nm).join(", ")+" ("+money(offT)+")":"")+" left out";
-    const l=left(),el=sh.querySelector("#ck-left");
-    if(paid==null){sh.querySelector("#ck-totl").textContent="Enter what you paid";el.textContent="";sh.querySelector("#ck-note").textContent="Your statement's payment, plus anything extra you paid toward "+FM+".";}
-    else if(l>0.004){sh.querySelector("#ck-totl").textContent="Carries into "+TM;el.textContent=money(l);el.style.color="";
-      sh.querySelector("#ck-note").textContent="Still on the card. "+TM+" gets a bill for "+money(l)+" and the same amount in Carryover. It's already spent, so "+TM+"'s Remaining doesn't change.";}
-    else{sh.querySelector("#ck-totl").textContent=l<-0.004?"Paid more than you charged":"All paid off";el.textContent=money(0);el.style.color="var(--ok)";
-      sh.querySelector("#ck-note").textContent=l<-0.004?"You paid "+money(-l)+" more than "+FM+"'s charges. Check the amount, or uncheck an item that went on the card.":"Nothing carries into "+TM+".";}
-    onCh()};
-  return{html,value:()=>paid==null?null:left(),meta:()=>({from,paid:round2(paid||0),charges:C.tot,owed,off:offIds()}),
-    bind:(sh,cb)=>{if(cb)onCh=cb;
-      sh.querySelector("#ck-paid").addEventListener("input",e=>{const v=parseFloat(String(e.target.value).replace(/[^0-9.]/g,""));paid=isNaN(v)?null:v;draw(sh)});
-      sh.querySelector("#ck-offb").onclick=e=>{e.preventDefault();e.stopPropagation();const l=sh.querySelector("#ck-list");if(l.hidden)l.innerHTML=offHTML();l.hidden=!l.hidden};
-      sh.querySelector("#ck-list").addEventListener("change",e=>{const c=e.target.closest("[data-bank]");if(!c)return;c.checked?bank.add(c.dataset.bank):bank.delete(c.dataset.bank);
-        ls.set("pb.bankItems",JSON.stringify([...bank]));C=cardCharges(from,list,bank);draw(sh)});
-      draw(sh)}}}
-async function cardLeftSheet(){const ym=S.ym,from=ymAdd(ym,-1),FM=MONTHS[+from.slice(5)-1],TM=MONTHS[+ym.slice(5)-1];
+  return '<button class="card pnban" data-cardleft="1"><span class="pnic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6.5 15h3"/></svg></span><span class="pnt"><b>Credit card carryover</b><small>What\'s left on the card after this month\'s payment</small></span>'+CHEV+'</button>'}
+function cardLeftSheet(){const ym=S.ym,from=ymAdd(ym,-1),FM=MONTHS[+from.slice(5)-1],TM=MONTHS[+ym.slice(5)-1];
   if(!S.budgets[ym]){toast("Plan "+TM+" first");return}
-  openSheet('<h3>'+FM+' card leftover</h3><p class="note">Adding up '+FM+'…</p>');
-  const list=await txForMonth(from),cur=groupsFor(ym).find(g=>g.cardcarry),blk=cardBlock(from,ym,list,cur&&cur.card&&cur.card.paid!=null?cur.card.paid:null);
-  openSheet('<h3>'+FM+' card leftover</h3>'+blk.html+'<button class="btn" id="ck-go" style="width:100%;margin-top:14px">Save</button>'+(cur?'':'<button class="addlink" id="ck-none" style="width:100%;justify-content:center;margin-top:6px">Nothing carried over</button>'),
-  sh=>{const go=sh.querySelector("#ck-go");blk.bind(sh,()=>{const v=blk.value();go.textContent=v==null?"Save":v>0.004?(cur?"Update to ":"Add ")+money(v)+(cur?"":" to "+TM):cur?"Remove the leftover bill":"Save"});
-    const save=async v=>{const gs=JSON.parse(JSON.stringify(groupsFor(ym))),inc=JSON.parse(JSON.stringify(incomeFor(ym)));applyCardLeft(gs,inc,v,from,blk.meta());
-      if(await saveGroups(gs,inc)){ls.set("pb.cardDone",ym);closeSheet();try{haptic()}catch(_){}toast(v>0.004?money(v)+" added to "+TM:"Nothing carries into "+TM);render()}};
-    go.onclick=()=>{const v=blk.value();if(v==null){toast("Enter what you paid");shake(sh.querySelector("#ck-paid"));return}save(v)};
-    const no=sh.querySelector("#ck-none");if(no)no.onclick=()=>{ls.set("pb.cardDone",ym);closeSheet();render()}});
+  const cur=groupsFor(ym).find(g=>g.cardcarry),c=cur&&cur.card||{},inc0=incomeFor(ym)[0],pt=inc0&&inc0.parts||{};
+  const lim0=c.limit||+ls.get("pb.cardLimit")||+pt.cardLimit||10500;
+  const V={limit:lim0,avail:c.avail!=null?+c.avail:null,rew:c.rew!=null?+c.rew:(+pt.rew||0),pay:c.pay!=null?+c.pay:null};
+  const fld=(k,l,sub,v)=>'<div class="plf cmf"><label for="cc-'+k+'">'+l+(sub?'<small>'+sub+'</small>':'')+'</label><input id="cc-'+k+'" class="cmi num" inputmode="decimal" autocomplete="off" placeholder="$0.00" value="'+(v==null||(!v&&k!=="limit")?"":(+v).toFixed(2))+'"></div>';
+  openSheet('<h3>Credit card carryover</h3><p class="note" style="margin:-6px 0 8px">From your card app, before the payment goes through.</p>'+
+    fld("limit","Credit limit","",V.limit)+fld("avail","Available credit","pending charges included",V.avail)+fld("rew","Card rewards","taken off what you owe",V.rew)+fld("pay","Your payment","the posted amount you\'re paying",V.pay)+
+    '<div class="ccmath" id="cc-math"></div>'+
+    '<div class="cmtot"><span>Carries into '+TM+'</span><b class="num" id="cc-left"></b></div><p class="note" id="cc-note" style="margin:6px 0 0"></p>'+
+    '<button class="btn" id="cc-go" style="width:100%;margin-top:14px">Save</button>'+(cur?'':'<button class="addlink" id="cc-none" style="width:100%;justify-content:center;margin-top:6px">Nothing carries over</button>'),
+  sh=>{const num=k=>{const v=parseFloat(String(sh.querySelector("#cc-"+k).value).replace(/[^0-9.]/g,""));return isNaN(v)?null:v};
+    let res=null;
+    const line=(l,v,sg,b)=>'<div class="ccl'+(b?" b":"")+'"><span>'+l+'</span><span class="num">'+(sg||"")+money(v)+'</span></div>';
+    const draw=()=>{const lim=num("limit")||0,av=num("avail"),rew=num("rew")||0,pay=num("pay"),m=sh.querySelector("#cc-math"),el=sh.querySelector("#cc-left"),nt=sh.querySelector("#cc-note"),go=sh.querySelector("#cc-go");
+      if(av==null||pay==null){m.innerHTML="";el.textContent="";nt.textContent="Enter your available credit and your payment.";go.textContent="Save";res=null;return}
+      const owed=round2(lim-av),l=round2(owed-rew-pay);res=Math.max(0,l);
+      m.innerHTML=line("Owed",owed,"","b")+'<div class="ccsub">'+money(lim)+' limit − '+money(av)+' available</div>'+(rew?line("Rewards",rew,"− "):"")+line("Your payment",pay,"− ");
+      el.textContent=money(res);el.style.color=l<-0.004?"var(--over)":"";
+      nt.textContent=l<-0.004?"Your payment is "+money(-l)+" more than you owe. Check the numbers.":l>0.004?"Charges that weren't posted yet. "+TM+" gets a "+money(l)+" Credit card line and the same amount in Carryover, so "+TM+"'s Remaining doesn't change.":"You paid it all. Nothing carries into "+TM+".";
+      go.textContent=l>0.004?(cur?"Update to ":"Add ")+money(l)+(cur?"":" to "+TM):cur?"Remove the carryover":"Save"};
+    sh.addEventListener("input",draw);draw();
+    sh.querySelector("#cc-go").onclick=async()=>{if(res==null){toast("Enter your available credit and payment");shake(sh.querySelector(num("avail")==null?"#cc-avail":"#cc-pay"));return}
+      const lim=num("limit")||0;ls.set("pb.cardLimit",String(lim));
+      const gs=JSON.parse(JSON.stringify(groupsFor(ym))),inc=JSON.parse(JSON.stringify(incomeFor(ym)));
+      applyCardLeft(gs,inc,res,from,{from,limit:lim,avail:num("avail"),rew:num("rew")||0,pay:num("pay"),at:today()});
+      if(await saveGroups(gs,inc)){ls.set("pb.cardDone",ym);closeSheet();try{haptic()}catch(_){}toast(res>0.004?money(res)+" carried into "+TM:"Nothing carries into "+TM);render()}};
+    const no=sh.querySelector("#cc-none");if(no)no.onclick=()=>{ls.set("pb.cardDone",ym);closeSheet();render()}});
 }
 function budgetLeft(prev,ym,list){
   const pi=incomeTotal(incomeFor(prev)),gs=groupsFor(prev),sm={};list.forEach(t=>{sm[t.itemId]=(sm[t.itemId]||0)+sAmt(t)});

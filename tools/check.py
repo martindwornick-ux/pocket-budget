@@ -452,43 +452,48 @@ with sync_playwright() as p:
         pg.wait_for_timeout(400)
 
     if HAS_CARD:
-        # October's card leftover, added to November: October's card charges minus a payment $300 short of them
-        oct_ch = round(sum(v["amount"] for k, v in seed.items() if "/tx/" in k and v["date"].startswith("2026-10")), 2)
+        # Credit card carryover, the owner's way: $10,000 limit − $9,100 available = $900 owed, − $50 rewards,
+        # − $550 payment = $300 left on the card, carried into November
         pg.click("nav.tabs [data-tab=budget]")
         pg.wait_for_timeout(500)
-        ok(pg.locator("#main .pnban[data-cardleft]").count() == 1, "November shows the October card leftover banner")
+        ok(pg.locator("#main .pnban[data-cardleft]").count() == 1, "Budget shows the Credit card carryover banner")
         pg.click("#main .pnban[data-cardleft]")
-        pg.wait_for_timeout(1500)
-        ok(money(oct_ch) in pg.inner_text("#ck-ch"), "October card charges are %s (%s)" % (money(oct_ch), pg.inner_text("#ck-ch")))
-        pg.fill("#ck-paid", "%.2f" % (oct_ch - 300))
+        pg.wait_for_timeout(900)
+        pg.fill("#cc-limit", "10000")
+        pg.fill("#cc-avail", "9100")
+        pg.fill("#cc-rew", "50")
+        pg.fill("#cc-pay", "550")
         pg.wait_for_timeout(200)
-        ok(pg.inner_text("#ck-left") == "$300.00" and "Add $300.00 to November" in pg.inner_text("#ck-go"), "paying $300 less than the charges leaves a $300.00 November bill")
-        shot("card-leftover")
-        pg.click("#ck-go")
+        m = pg.inner_text("#cc-math")
+        ok("$900.00" in m and pg.inner_text("#cc-left") == "$300.00" and "Add $300.00 to November" in pg.inner_text("#cc-go"), "owed $900.00 − $50 rewards − $550 payment = $300.00 carried into November")
+        shot("card-carryover")
+        pg.click("#cc-go")
         pg.wait_for_timeout(900)
         b = pg.evaluate("__fs.store()['users/test-user/budgets/2026-11']")
         cg = [g for g in b["groups"] if g.get("cardcarry")]
-        ok(len(cg) == 1 and cg[0]["items"][0]["planned"] == 300 and cg[0]["items"][0]["name"] == "October card leftover" and abs(b["income"][0]["planned"] - 2300) < .005, "saved: a $300 October card leftover line, and Planned grows to $2,300")
+        ok(len(cg) == 1 and cg[0]["items"][0]["planned"] == 300 and cg[0]["items"][0]["name"] == "Card carried from October" and abs(b["income"][0]["planned"] - 2300) < .005, "saved: a $300 Card carried from October line, and Planned grows to $2,300")
         pg.wait_for_timeout(400)
         t = text()
         rem = round(left - (4.5 if HAS_SNAP else 0), 2)  # the transaction restored from the backup file
         ok("%s remaining of %s" % (money(rem), money(2300)) in t, "Remaining stays %s (the line counts as already spent)" % money(rem))
         ok("Credit card $300.00" in t and pg.locator("#main .pnban[data-cardleft]").count() == 0, "Budget lists Credit card $300.00 and the banner is gone")
-        shot("card-leftover-budget")
-        # Plan December from November: owes October's $300 + November's card charges − what was paid
-        nov_ch = round(groc_spent + fun_spent + 1200 + (4.5 if HAS_SNAP else 0), 2)
+        shot("card-carryover-budget")
+        # tapping the line reopens the sheet with the numbers filled in
+        pg.evaluate("()=>{const g=[...document.querySelectorAll('#main .gcard')].find(c=>/Credit card/.test(c.textContent));if(g&&!g.classList.contains('open'))g.querySelector('[data-gtog]').click()}")
+        pg.wait_for_timeout(500)
+        pg.locator('#main [data-item="i-card-2026-10"]').first.click()
+        pg.wait_for_timeout(900)
+        ok(pg.input_value("#cc-pay") == "550.00" and pg.inner_text("#cc-left") == "$300.00", "tapping the line reopens it with the payment filled in")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(600)
+        # Plan December from November: November's card line doesn't copy forward
         pg.evaluate("()=>{const b=document.createElement('button');b.dataset.plannext='1';b.id='pnTest';document.querySelector('#main').appendChild(b)}")
         pg.click("#pnTest")
         pg.wait_for_timeout(1800)
-        pg.fill("#ck-paid", "%.2f" % (nov_ch + 300 - 450))
-        pg.wait_for_timeout(200)
-        ok(pg.inner_text("#ck-left") == "$450.00", "Plan December: $300 still owed + November's charges − payment leaves a $450.00 December bill (%s)" % pg.inner_text("#ck-left"))
-        shot("plan-next-card")
         pg.click("#pnGo")
         pg.wait_for_timeout(900)
         d = pg.evaluate("__fs.store()['users/test-user/budgets/2026-12']")
-        dg = [g for g in d["groups"] if g.get("cardcarry")]
-        ok(len(dg) == 1 and dg[0]["items"][0]["planned"] == 450 and dg[0]["items"][0]["name"] == "November card leftover" and abs(d["income"][0]["planned"] - 2450) < .005, "December gets one $450 November card leftover line (October's is replaced) and Planned is $2,450 (%s)" % d["income"][0]["planned"])
+        ok(not any(g.get("cardcarry") for g in d["groups"]) and abs(d["income"][0]["planned"] - 2000) < .005, "Plan December leaves November's card line and its $300 behind (%s)" % d["income"][0]["planned"])
 
     ok(not errs, "no errors with the sign-in layer" + (": " + " | ".join(errs)[:400] if errs else ""))
     br.close()

@@ -367,11 +367,10 @@ nav.tabs button[aria-current="page"]{color:var(--bar)}
 .iamt.on{border:1.5px solid #1a73e8;border-radius:10px;box-shadow:0 0 0 3px var(--sel);background:#fff;min-width:110px;text-align:right}
 .iamtin{width:110px;text-align:right;font:inherit;font-weight:700;font-size:17px;border:1.5px solid #1a73e8;border-radius:10px;padding:6px 8px;background:#fff;outline:0}
 div.txrow{cursor:pointer}
-/* Card leftover (inputs and math rows) */
+/* Credit card carryover */
 .cmf input.cmi{width:132px;flex:none;text-align:right;font:inherit;font-size:17px;font-weight:600;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg)}
 .cmf input.cmi:focus{outline:2px solid var(--link);outline-offset:-1px}
 .cmmath{padding-top:8px}.cmr{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--muted);padding:3px 0}.cmr .num{color:var(--fg);white-space:nowrap}.cmr small{display:block;font-size:12px}
 .cmtot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:8px;padding-top:10px;font-weight:700}.cmtot b{font-size:26px}
-.ckblk{background:var(--sel);border-radius:18px;padding:10px 14px 12px;margin:12px 0 4px}.ckblk .plf{border-bottom:0}.ckblk .cmtot{margin-top:4px}
-.cklist{padding:2px 0 6px}.ckrow{display:flex;gap:10px;align-items:center;font-size:14px;padding:6px 0}.ckrow input{width:18px;height:18px;margin:0;accent-color:var(--brand);flex:none}
-.ckblk .cmtot span{font-size:16px}.ckblk .cmtot b{font-size:24px;white-space:nowrap}
+.ccmath{padding:10px 0 2px}.ccl{display:flex;justify-content:space-between;font-size:16px;padding:3px 0}.ccl.b{font-weight:700}.ccsub{font-size:12px;color:var(--muted);margin:-2px 0 4px}
+.cmtot b{white-space:nowrap}
