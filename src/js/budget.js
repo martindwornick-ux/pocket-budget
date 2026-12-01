@@ -340,7 +340,8 @@ async function planNextSheet(){
     inc[0].planned=round2((+inc[0].planned||0)+sum(nw)-sum(old));const np=Object.assign({},inc[0].parts,{pays:nw});delete np.p1;delete np.p2;delete np.d1;delete np.d2;inc[0].parts=np}}
   /* this month's card leftover line (and its Carryover) belong to this month: they don't copy forward */
   for(let i=groups.length-1;i>=0;i--)if(groups[i].cardcarry)groups.splice(i,1);
-  {const cc=cardIn(cur);if(cc&&inc[0]){inc[0].planned=round2((+inc[0].planned||0)-cc);if(inc[0].parts)inc[0].parts=Object.assign({},inc[0].parts,{carry:round2((+inc[0].parts.carry||0)-cc)})}}
+  stripCardIn(inc,cardIn(cur));const cOut=inc[0]&&inc[0].parts&&inc[0].parts.cardOut;
+  if(inc[0]&&inc[0].parts){const p=Object.assign({},inc[0].parts);delete p.cardOut;delete p.cardPay;p.card=null;inc[0].parts=p}
   const INC=incomeTotal(inc);
   const spentBy=(list,id)=>round2(list.filter(t=>t.itemId===id&&t.type!=="income").reduce((a,t)=>a+sAmt(t),0));
   const rows=[];groups.forEach(g=>{if(g.cardcarry)return;g.items.forEach(it=>{
@@ -370,6 +371,7 @@ async function planNextSheet(){
     recalc();
     sh.querySelector("#pnGo").onclick=async e=>{const b=e.currentTarget;let d=recalc();if(d>.004&&sav)sav.v=round2(sav.v+d);
       const gs=JSON.parse(JSON.stringify(groups));gs.forEach(g=>g.items.forEach(it=>{const r=rows.find(x=>x.id===it.id);if(r)it.planned=round2(+r.v||0)}));
+      if(cOut>0){const c0=(incomeFor(cur)[0]||{}).parts||{};applyCardLeft(gs,inc,cOut,cur,{from:cur,limit:c0.cardLimit,avail:c0.card&&c0.card.amt,rew:c0.rew,pay:c0.cardPay&&c0.cardPay.amt})}
       b.disabled=true;b.textContent="Saving…";
       try{await S.db.doc("budgets/"+nx).set({groups:gs,income:inc,updatedAt:new Date().toISOString()});S.budgets[nx]={groups:gs,income:inc};closeSheet();try{haptic()}catch(_){}
         toast(MONTHS[+nx.slice(5)-1]+" is set");S.ym=nx;S.upcoming=false;subscribeTx();render();window.scrollTo(0,0)}
@@ -385,7 +387,7 @@ function greetHTML(itot,t0){if(S.ym!==ymOf(today())||!itot)return"";const hr=new
   return '<p class="greet">'+hi+(nm?", "+esc(nm):"")+' · <span class="num">'+tail+'</span></p>'}
 function renderBudget(groups,sm){
   if(!S.budgetsLoaded&&S.dbState!=="none")return '<div class="empty">Loading…</div>';
-  let h=historyCardHTML()+cardBannerHTML()+planBannerHTML();
+  let h=historyCardHTML()+planBannerHTML();
   const inc=incomeFor(S.ym), itot=incomeTotal(inc), t0=totals(groups,sm), rm=receivedMap();
   h+=greetHTML(itot,t0);
   const v=COMBINED?"remaining":S.view;
@@ -416,10 +418,10 @@ function renderBudget(groups,sm){
     const fbal=g.fund?round2(g.items.reduce((a,it)=>a+fundInfo(it.id,S.ym,sm).bal,0)):0;
     const gsum=g.fund?money(fbal)+' saved':g.aside||g.cardcarry?money(gp):(gov?money(-gl)+' over':money(gl)+' left');
     h+='<section class="card gcard'+(open?' open':'')+(g.aside?' ascard':'')+(g.fund?' fdcard':'')+'"><div class="chead"><button class="gtog" data-gtog="'+esc(g.id)+'" aria-expanded="'+open+'"><h2>'+esc(groupLbl(g))+'</h2><span class="gsum num'+(gov?' neg':'')+'">'+gsum+'</span><svg class="gchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="dots" data-gmenu="'+esc(g.id)+'" aria-label="Options for '+esc(groupLbl(g))+'"><svg width="26" height="8" viewBox="0 0 26 8" fill="currentColor"><circle cx="4" cy="4" r="3"/><circle cx="13" cy="4" r="3"/><circle cx="22" cy="4" r="3"/></svg></button></div>';
-    if(!open){h+='<button class="gmini" data-gtog="'+esc(g.id)+'" tabindex="-1" aria-hidden="true">'+(g.aside||g.fund||g.cardcarry?'':'<div class="track fill cb"><i class="'+(gov?'ov':glow?'low':'')+'" style="width:'+(gov?Math.max(4,glp):glp).toFixed(1)+'%;margin-left:0"></i></div>')+'<span class="num">'+(g.cardcarry?'Spent in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+' · tap to change':g.fund?'Adding '+money(gp)+' in '+MONTHS[+S.ym.slice(5)-1]:g.aside?'Setting aside for '+esc(nextMonthName()):money(gs)+' spent of '+money(gp))+' · '+g.items.length+' item'+(g.items.length===1?'':'s')+'</span></button></section>';return}
+    if(!open){h+='<button class="gmini" data-gtog="'+esc(g.id)+'" tabindex="-1" aria-hidden="true">'+(g.aside||g.fund||g.cardcarry?'':'<div class="track fill cb"><i class="'+(gov?'ov':glow?'low':'')+'" style="width:'+(gov?Math.max(4,glp):glp).toFixed(1)+'%;margin-left:0"></i></div>')+'<span class="num">'+(g.cardcarry?'Spent in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+' · set in its Planned':g.fund?'Adding '+money(gp)+' in '+MONTHS[+S.ym.slice(5)-1]:g.aside?'Setting aside for '+esc(nextMonthName()):money(gs)+' spent of '+money(gp))+' · '+g.items.length+' item'+(g.items.length===1?'':'s')+'</span></button></section>';return}
     const solo=g.items.length===1&&g.items[0].name.trim().toLowerCase()===g.name.trim().toLowerCase();
     if(g.aside)h+='<p class="ashint">Saved from '+MONTHS[+S.ym.slice(5)-1]+'\'s money, paid in '+nextMonthName()+'. Not counted as spending. It carries into '+nextMonthName()+' as starting money.</p>';
-    if(g.cardcarry)h+='<p class="ashint">Left on the card after your payment. It was spent in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+', and the same amount is in Carryover, so it doesn\'t come out of '+MONTHS[+S.ym.slice(5)-1]+'\'s Remaining. Tap it to change.</p>';
+    if(g.cardcarry)h+='<p class="ashint">Left on the card after your payment. It was spent in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+', and the same amount is in Carryover, so it doesn\'t come out of '+MONTHS[+S.ym.slice(5)-1]+'\'s Remaining. Change it in '+MONTHS[+ymAdd(S.ym,-1).slice(5)-1]+'\'s Planned, under Credit card.</p>';
     if(g.fund)h+='<p class="ashint">Money you\'re saving up, with no set date to use it. Not counted as spending, and it stays saved month to month. When you use some, log it on its item.</p>';
     g.items.forEach(it=>{h+=g.fund?fundItemHTML(it,sm):itemHTML(it,sm,solo)});
     h+='<button class="addlink quiet" data-additem="'+esc(g.id)+'">Add item</button></section>';
@@ -429,7 +431,6 @@ function renderBudget(groups,sm){
   if(orphan)h+='<section class="card"><div class="chead"><h2>Uncategorized</h2></div><button class="item" data-tab-go="tx"><div class="irow"><span class="nm">Needs a category</span><span class="v num">'+money(orphan)+'</span></div></button></section>';
   h+='<button class="ghost" id="addGroup">+ Add Group</button>';
   h+='<button class="ghost" id="addFund">+ Savings fund</button>';
-  if(!groups.some(g=>g.cardcarry))h+='<button class="ghost" data-cardleft="1">+ Credit card carryover</button>';
   if(!groups.some(g=>g.aside))h+='<button class="ghost" id="addAside">+ Set aside for '+esc(nextMonthName())+'</button>';
   return h;
 }
