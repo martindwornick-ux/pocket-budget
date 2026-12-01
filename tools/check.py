@@ -455,8 +455,9 @@ with sync_playwright() as p:
         pg.wait_for_timeout(400)
 
     if HAS_CARD:
-        # November's Planned → 2 · Credit card: $10,000 limit − $9,100 available = $900 owed, − $50 rewards,
-        # − $550 payment = $300 carries into December's Planned
+        # November's Planned → 2 · Credit card: $10,000 limit − $9,100 available = $900 owed, − $50 of December
+        # charges already pending, − $550 payment = $300 carries into December's Planned. $50 of rewards go toward the
+        # payment, so $500 leaves MSUFCU
         def keyin(field, cents):
             pg.click('#sheetRoot [data-f="%s"]' % field)
             pg.wait_for_timeout(250)
@@ -474,21 +475,22 @@ with sync_playwright() as p:
         keyin("lim", 1000000)
         keyin("card", 910000)
         keyin("rew", 5000)
+        keyin("nxc", 5000)
         keyin("pay", 55000)
         cc = pg.inner_text("#pl-cc")
-        ok("$900.00" in cc and "Carries into December" in cc and "$300.00" in cc, "owed $900.00 − $50 rewards − $550 payment: $300.00 carries into December")
+        ok("$900.00" in cc and "Carries into December" in cc and "$300.00" in cc and "$500.00 leaves MSUFCU" in cc, "owed $900.00 − $50 December charges − $550 payment: $300.00 carries into December; rewards make it $500.00 from MSUFCU")
         pg.locator("#pl-cc").scroll_into_view_if_needed()
         shot("planned-credit-card")
         # section 3 shows the payment as its own line: MSUFCU − payment − left on the card + rewards
         keyin("bank", 300000)
         pm = "".join(pg.inner_text("#pl-payn").split())
-        ok("yourcardpayment$550.00" in pm and "leftonthecard$350.00" in pm and "cardrewards$50.00" in pm, "the accounts math lists the $550.00 payment, $350.00 left on the card and $50.00 rewards (%s)" % pm[:160])
+        ok("cardpaymentfromMSUFCU$500.00" in pm and "leftonthecard$300.00" in pm, "the accounts math lists $500.00 from MSUFCU for the card and $300.00 left on it (%s)" % pm[:160])
         pg.locator("#pl-payn").scroll_into_view_if_needed()
         shot("planned-accounts-math")
         pg.click("#pl-ok")
         pg.wait_for_timeout(1000)
         nb = pg.evaluate("__fs.store()['users/test-user/budgets/2026-11']")["income"][0]
-        ok(abs(nb["planned"] - 2050) < .005 and nb["parts"]["cardOut"] == 300 and nb["parts"]["cardPay"]["amt"] == 550, "November saves the $550 payment and the $300 carryover (rewards add $50 to Planned: %s)" % nb["planned"])
+        ok(abs(nb["planned"] - 2050) < .005 and nb["parts"]["cardOut"] == 300 and nb["parts"]["cardPay"]["amt"] == 550 and nb["parts"]["cardNext"] == 50, "November saves the $550 payment and the $300 carryover (rewards add $50 to Planned: %s)" % nb["planned"])
         d = pg.evaluate("__fs.store()['users/test-user/budgets/2026-12']")
         cg = [g for g in d["groups"] if g.get("cardcarry")]
         ok(len(cg) == 1 and cg[0]["items"][0]["planned"] == 300 and cg[0]["items"][0]["name"] == "Card carried from November" and abs(d["income"][0]["planned"] - 5904.6) < .005 and d["income"][0]["parts"]["cin"] == 300, "December gets a $300 Credit card line and Planned grows by $300 (%s)" % d["income"][0]["planned"])

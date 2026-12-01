@@ -570,7 +570,7 @@ function plannedSheet(){
   const cLeft=()=>round2(V.cush-cSum(V.cushUsed));
   V.lim=pt&&pt.cardLimit?+pt.cardLimit:(prevPt&&prevPt.cardLimit?+prevPt.cardLimit:10500);
   /* credit card: the payment you'll make, and last month's carryover coming in (read-only) */
-  V.pay=pt&&pt.cardPay&&pt.cardPay.amt!=null?+pt.cardPay.amt:null;V.cin=pt&&pt.cin!=null?+pt.cin||0:0;
+  V.pay=pt&&pt.cardPay&&pt.cardPay.amt!=null?+pt.cardPay.amt:null;V.nxc=pt&&pt.cardNext?+pt.cardNext||0:0;V.cin=pt&&pt.cin!=null?+pt.cin||0:0;
   const NXN=MONTHS[+ymAdd(ym,1).slice(5)-1],nxHas=!!S.budgets[ymAdd(ym,1)];
   /* Starting money for bills set aside last month (fwd, automatic), or, in the first month, money already in the bank for them (fwm). */
   const ahIn=asideFor(ym),ahNow=asideItems(groupsFor(ym)),nmList=a=>a.map(z=>z.it.name).filter((v,i,arr)=>arr.indexOf(v)===i).join(", ");
@@ -597,7 +597,7 @@ function plannedSheet(){
     (ahNow.length?'<p class="plahn"><b class="num">'+money(ahNowT)+'</b> of this is set aside for '+NXM+' ('+esc(nmList(ahNow))+'). It isn\'t spending and carries into '+NXM+'.</p>':'')+
     (fresh&&total0?'<p class="note" style="margin:8px 0 0">Your current total is '+money(total0)+'. Enter your carryover and paychecks to build it up.</p>':'')+
     '<div class="plbal"><h4>2 · Credit card</h4><div class="plgl">From your card app, before the payment goes through</div>'+
-    vb("lim","Credit limit","","plbk")+vb("card","Available credit","pending charges included","plbk plcard")+vb("rew","Card rewards","off what you owe","plbk")+vb("pay","Your payment","the posted amount","plbk")+
+    vb("lim","Credit limit","","plbk")+vb("card","Available credit","pending charges included","plbk plcard")+vb("nxc",NXN+" charges","already on the card (pending)","plbk")+vb("rew","Card rewards","part of the payment","plbk")+vb("pay","Your payment","the posted amount","plbk")+
     '<div class="plcc" id="pl-cc"></div></div>'+
     '<div class="plbal"><h4>3 · Does it match your accounts?</h4><div class="plgl">Enter today\'s numbers</div>'+
     vb("bank","MSUFCU balance",'<span id="pl-bankat">from your MSUFCU app</span>',"plbk")+
@@ -608,9 +608,9 @@ function plannedSheet(){
     '<button type="button" class="plven" id="pl-ven" hidden></button><div class="pvl" id="pl-venl" hidden></div></div>'+
     '<div class="btnrow" style="margin-top:16px"><button class="btn sec" id="pl-x">Cancel</button><button class="btn" id="pl-ok">Save</button></div><div class="plpad" id="pl-pad" hidden></div>',
   sh=>{const sum=()=>round2(V.carry+V.fwd+V.fwm+V.cin+V.rew-cLeft()+V.pays.reduce((a,p)=>a+(+p.amt||0),0)),total=()=>totOverride!=null?totOverride:round2(sum()+V.adj);
-    const getF=f=>f==="fwm"?V.fwm:f==="carry"?V.carry:f==="rew"?V.rew:f==="cush"?V.cush:f==="use"?V.useAmt:f==="adj"?V.adj:f==="tot"?total():f==="bank"?V.bankAmt:f==="card"?V.cardAmt:f==="lim"?V.lim:f==="pay"?V.pay:V.pays[+f.slice(1)].amt;
-    const setF=(f,v)=>{if(f==="card"){V.cardAmt=v;return}if(f==="lim"){V.lim=v;return}if(f==="pay"){V.pay=v;return}if(f!=="tot"&&f!=="bank")totOverride=null;if(f==="fwm")V.fwm=v;else if(f==="carry")V.carry=v;else if(f==="rew")V.rew=v;else if(f==="cush"){V.cush=v;V.cushTarget=v}else if(f==="use")V.useAmt=v;else if(f==="adj")V.adj=v;else if(f==="bank")V.bankAmt=v;else if(f==="tot"){totOverride=null;V.adj=round2(v-sum())}else V.pays[+f.slice(1)].amt=v};
-    const cardOut=()=>V.cardAmt==null||V.pay==null?null:Math.max(0,round2(V.lim-V.cardAmt-V.rew-V.pay));
+    const getF=f=>f==="fwm"?V.fwm:f==="carry"?V.carry:f==="rew"?V.rew:f==="cush"?V.cush:f==="use"?V.useAmt:f==="adj"?V.adj:f==="tot"?total():f==="bank"?V.bankAmt:f==="card"?V.cardAmt:f==="lim"?V.lim:f==="pay"?V.pay:f==="nxc"?V.nxc:V.pays[+f.slice(1)].amt;
+    const setF=(f,v)=>{if(f==="card"){V.cardAmt=v;return}if(f==="lim"){V.lim=v;return}if(f==="pay"){V.pay=v;return}if(f==="nxc"){V.nxc=v||0;return}if(f!=="tot"&&f!=="bank")totOverride=null;if(f==="fwm")V.fwm=v;else if(f==="carry")V.carry=v;else if(f==="rew")V.rew=v;else if(f==="cush"){V.cush=v;V.cushTarget=v}else if(f==="use")V.useAmt=v;else if(f==="adj")V.adj=v;else if(f==="bank")V.bankAmt=v;else if(f==="tot"){totOverride=null;V.adj=round2(v-sum())}else V.pays[+f.slice(1)].amt=v};
+    const cardOut=()=>V.cardAmt==null||V.pay==null?null:Math.max(0,round2(V.lim-V.cardAmt-V.nxc-V.pay));
     const spentSoFar=()=>ym>ymOf(td)?0:round2(S.tx.filter(t=>ym===S.ym&&t.date<=td).reduce((a,t)=>a+sAmt(t),0));
     /* Venmo can sit in any month (e.g. Oct 31 Venmo while looking at November), so pull the last 2 weeks straight from the database. */
     let VL=[];
@@ -658,16 +658,16 @@ function plannedSheet(){
       sh.querySelector("#pl-exp").textContent=money(expEnd);
       sh.querySelector("#pl-expn").innerHTML=mrow("To budget",total())+(held?mrow("cushion you're holding",held,"+ "):"")+(!useCard&&V.rew?mrow("rewards (they go to your card)",V.rew,"− "):"")+(V.cin?mrow("card carryover, goes to the card",V.cin,"− "):"")+(spAll?mrow(fut&&spentSoFar()?"spent and upcoming":fut?"upcoming transactions":"spent so far",spAll,"− "):"")+'<div class="plmr mu">if nothing else gets added</div>';
       sh.querySelectorAll("[data-dt]").forEach(el=>{const d=V.pays[+el.dataset.dt].d;el.textContent=d?(d<=td?"received "+fmtD(d):"coming "+fmtD(d)):"add date"});
-      const owed=useCard?round2(V.lim-V.cardAmt):0,pay=sh.querySelector("#pl-pay");
+      const owed=useCard?round2(V.lim-V.cardAmt-V.nxc):0,pay=sh.querySelector("#pl-pay");
       const cc=sh.querySelector("#pl-cc"),co=cardOut(),ln=(l,v,sg,b)=>'<div class="ccl'+(b?" b":"")+'"><span>'+l+'</span><span class="num">'+(sg||"")+money(v)+'</span></div>';
       if(co==null)cc.innerHTML='<p class="note" style="margin:8px 0 0">Enter your available credit and your payment to see what carries into '+NXN+'.</p>';
-      else{const raw=round2(V.lim-V.cardAmt-V.rew-V.pay);cc.innerHTML=ln("Owed",owed,"","b")+'<div class="ccsub">'+money(V.lim)+' limit − '+money(V.cardAmt)+' available</div>'+(V.rew?ln("Rewards",V.rew,"− "):"")+ln("Your payment",V.pay,"− ")+
+      else{const raw=round2(V.lim-V.cardAmt-V.nxc-V.pay),all=round2(V.lim-V.cardAmt);cc.innerHTML=ln("Owed",all,"","b")+'<div class="ccsub">'+money(V.lim)+' limit − '+money(V.cardAmt)+' available</div>'+(V.nxc?ln(NXN+" charges",V.nxc,"− "):"")+ln("Your payment",V.pay,"− ")+
         '<div class="cmtot"><span>Carries into '+NXN+'</span><b class="num"'+(raw<-0.004?' style="color:var(--over)"':'')+'>'+money(co)+'</b></div>'+
-        '<p class="note" style="margin:4px 0 0">'+(raw<-0.004?"Your payment is "+money(-raw)+" more than you owe. Check the numbers.":co>0?"Shows up in "+NXN+"'s Planned as Credit card from "+MONTHS[m-1]+", with a matching Credit card line, so "+NXN+"'s Remaining doesn't change."+(nxHas?"":" It's added when you plan "+NXN+"."):"You paid it all. Nothing carries into "+NXN+".")+'</p>'}
+        '<p class="note" style="margin:4px 0 0">'+(raw<-0.004?"Your payment is "+money(-raw)+" more than you owe for "+MONTHS[m-1]+". Check the numbers.":co>0?(V.rew?"Rewards cover "+money(V.rew)+" of the payment, so "+money(round2(V.pay-V.rew))+" leaves MSUFCU. ":"")+"Shows up in "+NXN+"'s Planned as Credit card from "+MONTHS[m-1]+", with a matching Credit card line, so "+NXN+"'s Remaining doesn't change."+(nxHas?"":" It's added when you plan "+NXN+"."):"You paid it all. Nothing carries into "+NXN+".")+'</p>'}
       const have=V.bankAmt==null?null:round2(V.bankAmt-(useCard?owed-V.rew:0));
       const proj=have==null?null:round2(have+pendSum-fut);sh.querySelector("#pl-paymt").hidden=proj==null;
       if(proj!=null){sh.querySelector("#pl-payv").textContent=money(proj);sh.querySelector("#pl-payn").hidden=V.showPay===false;
-        sh.querySelector("#pl-payn").innerHTML=mrow("MSUFCU now",V.bankAmt)+(useCard?(V.pay!=null?mrow("your card payment",V.pay,"− ")+mrow("left on the card",round2(owed-V.pay),"− "):mrow("card you owe",owed,"− "))+(V.rew?mrow("card rewards",V.rew,"+ "):""):"")+(pendSum?mrow("paychecks coming",pendSum,"+ "):"")+(fut?mrow("upcoming transactions",fut,"− "):"")}
+        sh.querySelector("#pl-payn").innerHTML=mrow("MSUFCU now",V.bankAmt)+(useCard?(V.pay!=null?mrow("card payment from MSUFCU",round2(V.pay-V.rew),"− ")+mrow("left on the card",round2(owed-V.pay),"− "):mrow("card you owe",owed,"− ")+(V.rew?mrow("card rewards",V.rew,"+ "):"")):"")+(pendSum?mrow("paychecks coming",pendSum,"+ "):"")+(fut?mrow("upcoming transactions",fut,"− "):"")}
       else{sh.querySelector("#pl-payv").innerHTML='<span class="ph" style="font-size:14px;font-weight:500">enter MSUFCU balance</span>';sh.querySelector("#pl-payn").hidden=true}
       const dv=sh.querySelector("#pl-diff"),fx=sh.querySelector("#pl-fix"),gs=sh.querySelector("#pl-guess");if(have==null){dv.hidden=true;fx.hidden=true;gs.hidden=true;return}
       const diff=round2(proj-expEnd);dv.hidden=false;
@@ -706,7 +706,7 @@ function plannedSheet(){
       const all=r.left;b.hidden=false;b.textContent="Use "+money(all);b.onclick=e=>{e.preventDefault();e.stopPropagation();setF("carry",all);refresh();try{haptic()}catch(_){}}}).catch(()=>{});
     sh.querySelector("#pl-x").onclick=closeSheet;
     sh.querySelector("#pl-ok").onclick=async()=>{closePad();const t=total();
-      const nx=Object.assign({},x,{name:x.name||"Planned",planned:t,parts:{carry:round2(V.carry),fwd:round2(V.fwd),fwm:round2(V.fwm),cin:round2(V.cin),cardPay:V.pay!=null?{amt:round2(V.pay),at:today()}:null,cardOut:cardOut(),rew:round2(V.rew),cardLimit:round2(V.lim),card:V.cardAmt!=null?{amt:round2(V.cardAmt),at:(V.card&&V.card.amt===V.cardAmt&&V.card.at)||today()}:null,cush:round2(V.cush),cushTarget:round2(V.cushTarget),cushUsed:V.cushUsed.map(u=>({amt:round2(u.amt),itemId:u.itemId,name:u.name||""})),adj:round2(totOverride!=null?round2(totOverride-sum()):V.adj),pays:V.pays.map(p=>({d:p.d||"",amt:round2(+p.amt||0)})),bank:V.bankAmt!=null?{amt:round2(V.bankAmt),at:(V.bank&&V.bank.amt===V.bankAmt&&V.bank.at)||today()}:null}});
+      const nx=Object.assign({},x,{name:x.name||"Planned",planned:t,parts:{carry:round2(V.carry),fwd:round2(V.fwd),fwm:round2(V.fwm),cin:round2(V.cin),cardPay:V.pay!=null?{amt:round2(V.pay),at:today()}:null,cardNext:round2(V.nxc),cardOut:cardOut(),rew:round2(V.rew),cardLimit:round2(V.lim),card:V.cardAmt!=null?{amt:round2(V.cardAmt),at:(V.card&&V.card.amt===V.cardAmt&&V.card.at)||today()}:null,cush:round2(V.cush),cushTarget:round2(V.cushTarget),cushUsed:V.cushUsed.map(u=>({amt:round2(u.amt),itemId:u.itemId,name:u.name||""})),adj:round2(totOverride!=null?round2(totOverride-sum()):V.adj),pays:V.pays.map(p=>({d:p.d||"",amt:round2(+p.amt||0)})),bank:V.bankAmt!=null?{amt:round2(V.bankAmt),at:(V.bank&&V.bank.amt===V.bankAmt&&V.bank.at)||today()}:null}});
       const newInc=[nx].concat(inc.slice(1).map(o=>Object.assign({},o,{planned:0})));
       const gs=JSON.parse(JSON.stringify(groupsFor(ym))),dl={};uses0.forEach(u=>dl[u.itemId]=(dl[u.itemId]||0)-(+u.amt||0));V.cushUsed.forEach(u=>dl[u.itemId]=(dl[u.itemId]||0)+(+u.amt||0));
       Object.keys(dl).forEach(id=>{const f=findItem(gs,id);if(f&&Math.abs(dl[id])>.004)f.it.planned=round2(Math.max(0,(+f.it.planned||0)+dl[id]))});
