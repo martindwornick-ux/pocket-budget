@@ -10,6 +10,7 @@
 | `css/theme.css` | Glass theme and the Google-palette light layer |
 | `css/insights.css` | Insights: map, map picker, Leaflet basics, by-month, calendar, pace, weekday, donut |
 | `css/polish.css` | Header layout, scroll room, merchant suggestions, premium pass, dark mode, haptic switches |
+| `css/clay.css` | Claymorphism look for the light appearance (puffy cards, dented troughs, clay buttons); comes last |
 | `js/core.js` | Appearance, helpers (`money`, `dfmt`, `ls`…), state `S`, budget model, Google Sheet link and auto-send, Finance Tracker history |
 | `js/budget.js` | Rendering, doodles, long-press peek, swipe-to-delete, FAB, Budget screen cards, Plan next month |
 | `js/history-merchants.js` | Insights state, past months on the phone (`pb-hist`), Misc subcategories, merchant suggestions |

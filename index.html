@@ -30,7 +30,7 @@ body:not(.padopen){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 #updpill{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);translate:-50% -140%;z-index:60;padding:10px 16px;border-radius:22px;background:#202124;color:#fff;font-size:15px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:translate .35s cubic-bezier(.2,.9,.3,1);white-space:nowrap}
 #updpill.on{translate:-50% 0}#updpill b{color:#8ab4f8;margin-left:6px}
 </style>
-<script>window.PB_BUILD="Dec 1, 5:20 PM"</script>
+<script>window.PB_BUILD="Dec 1, 9:50 PM"</script>
 <script src="config.js"></script>
 <script src="platform.js"></script>
 </head><body>
@@ -1333,6 +1333,94 @@ html[data-theme="dark"]{background:#000}
 .nsync.sched{color:var(--link)}
 .qlinks{flex-wrap:wrap}
 .rephd{margin:16px 2px 2px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+/* ===== Claymorphism (Dec 1, owner's reference): one soft grey for page and surfaces; raised parts cast a dark shadow
+   bottom-right and a white glow top-left, pressed parts are dented in; coral is the only accent.
+   Light appearance only; the true-black dark appearance keeps its own look. Comes last so it re-sets the glass/Google layers. */
+:root:not([data-theme="dark"]){color-scheme:light;
+  --bg:#e7e7ea; --card:#ebebee; --fg:#3f4046; --muted:#86878f; --line:rgba(60,60,70,.09);
+  --coral:#f0857c; --coral-deep:#e0665d;
+  --g-blue:var(--coral-deep); --brand:var(--coral); --brand-deep:var(--coral-deep); --brand-ink:#fff;
+  --link:var(--coral-deep); --bar:var(--coral); --prog:var(--coral); --ok:#3d9a6e; --over:#c9303c;
+  --trk:#e2e2e6; --sel:rgba(240,133,124,.16); --done:var(--coral); --done-ink:#fff;
+  --clay:#ebebee; --clay-2:#e4e4e8;
+  --clay-out:7px 7px 16px rgba(120,120,135,.30),-7px -7px 16px rgba(255,255,255,.95);
+  --clay-in:inset 1px 1px 1px rgba(255,255,255,.8),inset -1px -1px 2px rgba(120,120,135,.10);
+  --clay-shade:var(--clay-out),var(--clay-in);
+  --clay-dent:inset 4px 4px 9px rgba(120,120,135,.28),inset -4px -4px 9px rgba(255,255,255,.95);
+  --clay-small:3px 3px 7px rgba(120,120,135,.28),-3px -3px 7px rgba(255,255,255,.95);
+  --glass:var(--clay); --glass-strong:var(--clay); --glass-edge:transparent; --glass-shade:var(--clay-shade);
+  --brand-glass:var(--bg); --key:var(--clay); --keyop:var(--sel);
+}
+html:not([data-theme="dark"]){background:var(--bg)}
+html:not([data-theme="dark"]) body::after{background:var(--bg)!important}
+
+/* surfaces: no blur, the same grey as the page, lifted by light and shadow */
+html:not([data-theme="dark"]) :is(.card,.tile,.search,.txs .tcard,main .card,main .tile,main .search,main.peek .card,.btn.sec,nav.tabs,main .seg.isub){
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:var(--clay);border:0;box-shadow:var(--clay-shade)}
+html:not([data-theme="dark"]) .card{border-radius:24px}
+html:not([data-theme="dark"]) .tile{border-radius:18px}
+html:not([data-theme="dark"]) .search,html:not([data-theme="dark"]) .btn.sec{border-radius:16px}
+html:not([data-theme="dark"]) .banner{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg);border:0;box-shadow:0 6px 12px rgba(120,120,135,.14)}
+
+/* header: same grey, a soft edge underneath */
+html:not([data-theme="dark"]) header,html:not([data-theme="dark"]) body::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
+html:not([data-theme="dark"]) header{color:var(--fg);border-bottom:0;box-shadow:0 6px 14px rgba(120,120,135,.16)}
+html:not([data-theme="dark"]) header .month b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--coral-deep)}
+html:not([data-theme="dark"]) :is(header .seg,main .seg.isub,.txs .tseg){background:var(--clay-2);box-shadow:var(--clay-dent);border-radius:16px;padding:4px}
+html:not([data-theme="dark"]) :is(header .seg,main .seg.isub,.txs .tseg) button{color:var(--muted)}
+html:not([data-theme="dark"]) :is(header .seg,main .seg.isub,.txs .tseg) button[aria-pressed="true"]{background:var(--clay);color:var(--coral-deep);font-weight:700;border-radius:12px;box-shadow:var(--clay-small)}
+html:not([data-theme="dark"]) #hsearch .search{background:var(--clay-2);box-shadow:var(--clay-dent);border:0}
+
+/* bars: a dented groove with a coral fill */
+html:not([data-theme="dark"]) :is(.track,.pb-bar,.pnbar,.clb,.rsb,.eq-meter,.ptoday .ptb){background:var(--clay-2);box-shadow:inset 2px 2px 4px rgba(120,120,135,.30),inset -2px -2px 4px rgba(255,255,255,.95);border-radius:999px}
+html:not([data-theme="dark"]) .track{height:12px}
+html:not([data-theme="dark"]) :is(.track,.pb-bar,.pnbar,.rsb,.eq-meter)>:is(i,span){border-radius:999px;background:linear-gradient(180deg,#f59c94,#ec7a70);box-shadow:1px 1px 3px rgba(224,102,93,.35)}
+
+/* tab bar and + button */
+html:not([data-theme="dark"]) nav.tabs{border-radius:28px;padding:6px;box-shadow:var(--clay-out),0 14px 28px rgba(120,120,135,.18)}
+html:not([data-theme="dark"]) nav.tabs button{border-radius:22px;color:var(--muted)}
+html:not([data-theme="dark"]) nav.tabs button[aria-current="page"]{background:var(--clay-2);color:var(--coral-deep);box-shadow:var(--clay-dent)}
+html:not([data-theme="dark"]) .fab{-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-radius:22px;background:linear-gradient(145deg,#f7a098,#ec746a);color:#fff;
+  box-shadow:7px 7px 16px rgba(200,90,80,.35),-6px -6px 14px rgba(255,255,255,.9),inset 2px 2px 3px rgba(255,255,255,.4)}
+
+/* buttons */
+html:not([data-theme="dark"]) .btn{border-radius:16px;background:linear-gradient(145deg,#f7a098,#ec746a);color:#fff;box-shadow:5px 5px 12px rgba(200,90,80,.30),-5px -5px 12px rgba(255,255,255,.9),inset 1px 1px 2px rgba(255,255,255,.4)}
+html:not([data-theme="dark"]) .btn.sec{color:var(--fg);background:var(--clay)}
+html:not([data-theme="dark"]) :is(.padDone,.txs .tsave .btn){background:linear-gradient(145deg,#f7a098,#ec746a);color:#fff;box-shadow:5px 5px 12px rgba(200,90,80,.30),-5px -5px 12px rgba(255,255,255,.9),inset 1px 1px 2px rgba(255,255,255,.4)}
+html:not([data-theme="dark"]) :is(.btn,.fab,.key,.btn.sec):active{box-shadow:var(--clay-dent);filter:none}
+html:not([data-theme="dark"]) .ghost{background:transparent;border:0;border-radius:24px;box-shadow:var(--clay-dent);color:var(--coral-deep)}
+
+/* bottom sheets, number pad, fields */
+html:not([data-theme="dark"]) :is(.sheet,.pad,.sheet.txs){-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg);border:0;border-radius:28px 28px 0 0;
+  box-shadow:0 -10px 30px rgba(60,60,75,.20),inset 0 1px 0 rgba(255,255,255,.9),0 120px 0 0 var(--bg)}
+html:not([data-theme="dark"]) .txs .tpad{border-top:0}
+html:not([data-theme="dark"]) .key{background:var(--clay);border:0;border-radius:16px;color:var(--fg);box-shadow:var(--clay-small)}
+html:not([data-theme="dark"]) .key.op{color:var(--coral-deep)}
+html:not([data-theme="dark"]) :is(.field input,.field select,.pnv,.plin,.plv){background:var(--clay-2);border:0;border-radius:14px;box-shadow:var(--clay-dent)}
+html:not([data-theme="dark"]) .plv.on{box-shadow:var(--clay-dent),0 0 0 3px var(--sel)}
+html:not([data-theme="dark"]) :is(.pstat div,.plbal,.msum){background:var(--clay-2);border:0;border-radius:16px;box-shadow:var(--clay-dent)}
+html:not([data-theme="dark"]) .tgl .sw{background:var(--clay-2);box-shadow:inset 3px 3px 6px rgba(120,120,135,.30),inset -3px -3px 6px rgba(255,255,255,.95)}
+html:not([data-theme="dark"]) .tgl input:checked+.sw{background:linear-gradient(145deg,#f7a098,#ec746a);box-shadow:inset 2px 2px 5px rgba(180,70,60,.35),inset -2px -2px 4px rgba(255,255,255,.3)}
+html:not([data-theme="dark"]) .tgl .sw::after{background:var(--clay);box-shadow:2px 2px 5px rgba(120,120,135,.35),-1px -1px 3px rgba(255,255,255,.9)}
+html:not([data-theme="dark"]) .reprow input{accent-color:var(--coral-deep)}
+
+/* the coloured Today card and chips */
+html:not([data-theme="dark"]) .card.acard{border-radius:24px;background:linear-gradient(145deg,#f7a098,#ec746a);box-shadow:8px 8px 18px rgba(200,90,80,.32),-7px -7px 16px rgba(255,255,255,.95),inset 2px 2px 3px rgba(255,255,255,.35)}
+html:not([data-theme="dark"]) .card.acard.over{background:linear-gradient(145deg,#e0525c,#bf2b37);box-shadow:8px 8px 18px rgba(170,40,50,.32),-7px -7px 16px rgba(255,255,255,.95),inset 2px 2px 3px rgba(255,255,255,.3)}
+html:not([data-theme="dark"]) .apd{border-radius:16px;background:var(--clay);color:var(--coral-deep);box-shadow:inset 2px 2px 5px rgba(120,120,135,.22)}
+html:not([data-theme="dark"]) :is(.mpill,.pldt,.plsug,.txs .near button,.txs .rchips button,.txs .rmeth button,.txs .cchips2 button,.txs .cplus){background:var(--clay);color:var(--coral-deep);box-shadow:var(--clay-small)}
+html:not([data-theme="dark"]) .txs .rmeth button{color:var(--fg)}
+html:not([data-theme="dark"]) :is(.txs .rmeth button[aria-checked="true"],.txs .cchips2 button.sug){background:linear-gradient(145deg,#f7a098,#ec746a);color:#fff}
+html:not([data-theme="dark"]) .txs .cplace{background:var(--clay-2)}
+html:not([data-theme="dark"]) #repAdd{box-shadow:5px 5px 12px rgba(200,90,80,.30),-5px -5px 12px rgba(255,255,255,.9)}
+html:not([data-theme="dark"]) .flychip{background:var(--coral);box-shadow:5px 5px 14px rgba(200,90,80,.35)}
+html:not([data-theme="dark"]) .landed{animation-name:landedc}
+@keyframes landedc{0%{box-shadow:0 0 0 0 rgba(240,133,124,0);transform:scale(1)}25%{box-shadow:0 0 0 6px rgba(240,133,124,.28);transform:scale(1.025)}100%{box-shadow:0 0 0 0 rgba(240,133,124,0);transform:scale(1)}}
+html:not([data-theme="dark"]) .txpeek .pk{border-radius:24px;background:var(--clay);box-shadow:12px 12px 36px rgba(60,60,75,.30),-6px -6px 18px rgba(255,255,255,.6)}
+html:not([data-theme="dark"]) .doodle{border-radius:14px}
+html:not([data-theme="dark"]) .scrim{background:rgba(50,50,60,.22)}
+html:not([data-theme="dark"]) .cel .ring{background:radial-gradient(circle at 35% 30%,#fbb8b1,#ec746a 70%);box-shadow:0 16px 40px rgba(220,100,90,.4),inset 3px 3px 6px rgba(255,255,255,.45)}
+html:not([data-theme="dark"]) .avgpill{background:var(--coral);color:#fff}
 </style>
 
 <header>
